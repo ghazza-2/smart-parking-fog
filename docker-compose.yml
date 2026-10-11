@@ -1,0 +1,67 @@
+# Profils :
+#   all  -> tout sur une seule machine (développement)
+#   pc1  -> broker + zone A + simulateur A + nœud d'entrée
+#   pc2  -> zone B + simulateur B
+#   pc3  -> zone C + simulateur C
+# Les zones n'utilisent PAS depends_on : le code se reconnecte tout seul au broker,
+# ce qui permet de démarrer les PC dans n'importe quel ordre.
+
+x-zone: &zone
+  build: {context: ., dockerfile: zone/Dockerfile}
+  environment: &zone-env
+    MQTT_HOST: ${MQTT_HOST:-mosquitto}
+  volumes: ["./config:/config:ro"]
+  restart: unless-stopped
+
+x-sim: &sim
+  build: {context: ., dockerfile: simulator/Dockerfile}
+  volumes: ["./config:/config:ro", "./data:/data:ro"]
+  restart: unless-stopped
+
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    profiles: ["all", "pc1"]
+    ports: ["1883:1883", "9001:9001"]
+    volumes: ["./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro"]
+    restart: unless-stopped
+
+  zone-a:
+    <<: *zone
+    profiles: ["all", "pc1"]
+    environment: {<<: *zone-env, ZONE_ID: A}
+
+  zone-b:
+    <<: *zone
+    profiles: ["all", "pc2"]
+    environment: {<<: *zone-env, ZONE_ID: B}
+
+  zone-c:
+    <<: *zone
+    profiles: ["all", "pc3"]
+    environment: {<<: *zone-env, ZONE_ID: C}
+
+  entree:
+    build: {context: ., dockerfile: entree/Dockerfile}
+    profiles: ["all", "pc1"]
+    ports: ["8000:8000"]
+    environment:
+      MQTT_HOST: ${MQTT_HOST:-mosquitto}
+      MODEL_PATH: /models/occupation.joblib
+    volumes: ["./config:/config:ro", "./ml/models:/models:ro"]
+    restart: unless-stopped
+
+  sim-a:
+    <<: *sim
+    profiles: ["all", "pc1"]
+    environment: {MQTT_HOST: "${MQTT_HOST:-mosquitto}", ZONES: "A"}
+
+  sim-b:
+    <<: *sim
+    profiles: ["all", "pc2"]
+    environment: {MQTT_HOST: "${MQTT_HOST:-mosquitto}", ZONES: "B"}
+
+  sim-c:
+    <<: *sim
+    profiles: ["all", "pc3"]
+    environment: {MQTT_HOST: "${MQTT_HOST:-mosquitto}", ZONES: "C"}

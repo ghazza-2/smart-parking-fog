@@ -1,0 +1,27 @@
+# Poids du score (somme = 1). Les critères sont normalisés entre 0 (meilleur) et 1 (pire).
+poids:
+  d_entree: 0.25
+  d_sortie: 0.10
+  occ_zone: 0.20
+  manoeuvre: 0.20
+  occ_prevue: 0.25      # ajouté par le nœud d'entrée (modèle prédictif)
+
+anti_rebond_s: 3        # une place doit rester stable ce temps avant d'être candidate
+capteur_timeout_s: 30   # capteur muet au-delà : état "inconnu" (compté occupé)
+verrou_ttl_s: 90        # durée d'un verrou de place
+heartbeat_s: 2
+heartbeat_timeout_s: 6  # zone muette au-delà : exclue du guidage
+penalite_voisin: 0.05   # petite pénalité pour une place hors de la zone souhaitée
+essais_verrou: 3        # nombre de candidats essayés si le verrou échoue
+
+timeouts:
+  voisins_s: 1.5        # attente des réponses des zones voisines (côté zone)
+  reponse_zone_s: 3.0   # attente de la réponse d'une zone (côté entrée) > voisins_s
+  verrou_s: 1.5
+
+# Simulation depuis le CSV Kaggle : ADAPTER après avoir ouvert le fichier réel.
+csv:
+  fichier: /data/raw/smart_parking.csv
+  col_place: parking_spot_id
+  col_statut: occupancy_status
+  valeurs_occupe: ["Occupied", "occupied", "1", "True"]

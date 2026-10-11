@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Parking — Entrée</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.3rem; }
+  .zones button { font-size: 1.2rem; padding: 1rem 1.6rem; margin: .3rem; border-radius: 8px;
+                  border: 2px solid #2b6cb0; background: #ebf4ff; cursor: pointer; }
+  .zones button:disabled { opacity: .4; cursor: not-allowed; }
+  .ecran { margin-top: 1.5rem; padding: 1.5rem; background: #111; color: #5eff7a;
+           font-size: 1.8rem; text-align: center; border-radius: 10px; min-height: 3rem; }
+  .etat span { display: inline-block; margin-right: .8rem; }
+</style>
+</head>
+<body>
+<h1>Bienvenue — choisissez la zone la plus proche de votre provenance</h1>
+<div class="zones" id="zones"></div>
+<div class="etat" id="etat"></div>
+<div class="ecran" id="ecran">En attente d'un véhicule</div>
+<script>
+const zones = ["A", "B", "C"];
+const box = document.getElementById("zones");
+zones.forEach(z => {
+  const b = document.createElement("button");
+  b.id = "btn-" + z; b.textContent = "Zone " + z;
+  b.onclick = async () => {
+    const r = await fetch("/api/demande", {method: "POST",
+      headers: {"Content-Type": "application/json"}, body: JSON.stringify({zone: z})});
+    const j = await r.json();
+    document.getElementById("ecran").textContent = j.affichage || j.detail || j.statut;
+  };
+  box.appendChild(b);
+});
+async function rafraichir() {
+  try {
+    const etat = await (await fetch("/api/zones")).json();
+    document.getElementById("etat").innerHTML = Object.entries(etat)
+      .map(([z, ok]) => `<span>${ok ? "🟢" : "🔴"} ${z}</span>`).join("");
+    zones.forEach(z => document.getElementById("btn-" + z).disabled = false);
+    const d = await (await fetch("/api/dernier")).json();
+    document.getElementById("ecran").textContent = d.message;
+  } catch (e) { /* entrée injoignable */ }
+}
+setInterval(rafraichir, 2000); rafraichir();
+</script>
+</body>
+</html>

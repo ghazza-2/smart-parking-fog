@@ -1,0 +1,280 @@
+{
+  "zones": {
+    "A": {
+      "voisins": [
+        "B"
+      ]
+    },
+    "B": {
+      "voisins": [
+        "A",
+        "C"
+      ]
+    },
+    "C": {
+      "voisins": [
+        "B"
+      ]
+    }
+  },
+  "places": {
+    "A01": {
+      "zone": "A",
+      "d_entree": 20,
+      "d_sortie": 250,
+      "type": "pmr",
+      "manoeuvre_base": 0.0,
+      "voisins": [
+        "A02"
+      ]
+    },
+    "A02": {
+      "zone": "A",
+      "d_entree": 30,
+      "d_sortie": 240,
+      "type": "standard",
+      "manoeuvre_base": 0.2,
+      "voisins": [
+        "A01",
+        "A03"
+      ]
+    },
+    "A03": {
+      "zone": "A",
+      "d_entree": 40,
+      "d_sortie": 230,
+      "type": "standard",
+      "manoeuvre_base": 0.2,
+      "voisins": [
+        "A02",
+        "A04"
+      ]
+    },
+    "A04": {
+      "zone": "A",
+      "d_entree": 50,
+      "d_sortie": 220,
+      "type": "standard",
+      "manoeuvre_base": 0.2,
+      "voisins": [
+        "A03",
+        "A05"
+      ]
+    },
+    "A05": {
+      "zone": "A",
+      "d_entree": 60,
+      "d_sortie": 210,
+      "type": "standard",
+      "manoeuvre_base": 0.2,
+      "voisins": [
+        "A04",
+        "A06"
+      ]
+    },
+    "A06": {
+      "zone": "A",
+      "d_entree": 70,
+      "d_sortie": 200,
+      "type": "standard",
+      "manoeuvre_base": 0.2,
+      "voisins": [
+        "A05",
+        "A07"
+      ]
+    },
+    "A07": {
+      "zone": "A",
+      "d_entree": 80,
+      "d_sortie": 190,
+      "type": "standard",
+      "manoeuvre_base": 0.2,
+      "voisins": [
+        "A06",
+        "A08"
+      ]
+    },
+    "A08": {
+      "zone": "A",
+      "d_entree": 90,
+      "d_sortie": 180,
+      "type": "electrique",
+      "manoeuvre_base": 0.2,
+      "voisins": [
+        "A07"
+      ]
+    },
+    "B01": {
+      "zone": "B",
+      "d_entree": 100,
+      "d_sortie": 170,
+      "type": "pmr",
+      "manoeuvre_base": 0.0,
+      "voisins": [
+        "B02"
+      ]
+    },
+    "B02": {
+      "zone": "B",
+      "d_entree": 110,
+      "d_sortie": 160,
+      "type": "standard",
+      "manoeuvre_base": 0.2,
+      "voisins": [
+        "B01",
+        "B03"
+      ]
+    },
+    "B03": {
+      "zone": "B",
+      "d_entree": 120,
+      "d_sortie": 150,
+      "type": "standard",
+      "manoeuvre_base": 0.2,
+      "voisins": [
+        "B02",
+        "B04"
+      ]
+    },
+    "B04": {
+      "zone": "B",
+      "d_entree": 130,
+      "d_sortie": 140,
+      "type": "standard",
+      "manoeuvre_base": 0.2,
+      "voisins": [
+        "B03",
+        "B05"
+      ]
+    },
+    "B05": {
+      "zone": "B",
+      "d_entree": 140,
+      "d_sortie": 130,
+      "type": "standard",
+      "manoeuvre_base": 0.2,
+      "voisins": [
+        "B04",
+        "B06"
+      ]
+    },
+    "B06": {
+      "zone": "B",
+      "d_entree": 150,
+      "d_sortie": 120,
+      "type": "standard",
+      "manoeuvre_base": 0.2,
+      "voisins": [
+        "B05",
+        "B07"
+      ]
+    },
+    "B07": {
+      "zone": "B",
+      "d_entree": 160,
+      "d_sortie": 110,
+      "type": "standard",
+      "manoeuvre_base": 0.2,
+      "voisins": [
+        "B06",
+        "B08"
+      ]
+    },
+    "B08": {
+      "zone": "B",
+      "d_entree": 170,
+      "d_sortie": 100,
+      "type": "electrique",
+      "manoeuvre_base": 0.2,
+      "voisins": [
+        "B07"
+      ]
+    },
+    "C01": {
+      "zone": "C",
+      "d_entree": 180,
+      "d_sortie": 90,
+      "type": "pmr",
+      "manoeuvre_base": 0.0,
+      "voisins": [
+        "C02"
+      ]
+    },
+    "C02": {
+      "zone": "C",
+      "d_entree": 190,
+      "d_sortie": 80,
+      "type": "standard",
+      "manoeuvre_base": 0.2,
+      "voisins": [
+        "C01",
+        "C03"
+      ]
+    },
+    "C03": {
+      "zone": "C",
+      "d_entree": 200,
+      "d_sortie": 70,
+      "type": "standard",
+      "manoeuvre_base": 0.2,
+      "voisins": [
+        "C02",
+        "C04"
+      ]
+    },
+    "C04": {
+      "zone": "C",
+      "d_entree": 210,
+      "d_sortie": 60,
+      "type": "standard",
+      "manoeuvre_base": 0.2,
+      "voisins": [
+        "C03",
+        "C05"
+      ]
+    },
+    "C05": {
+      "zone": "C",
+      "d_entree": 220,
+      "d_sortie": 50,
+      "type": "standard",
+      "manoeuvre_base": 0.2,
+      "voisins": [
+        "C04",
+        "C06"
+      ]
+    },
+    "C06": {
+      "zone": "C",
+      "d_entree": 230,
+      "d_sortie": 40,
+      "type": "standard",
+      "manoeuvre_base": 0.2,
+      "voisins": [
+        "C05",
+        "C07"
+      ]
+    },
+    "C07": {
+      "zone": "C",
+      "d_entree": 240,
+      "d_sortie": 30,
+      "type": "standard",
+      "manoeuvre_base": 0.2,
+      "voisins": [
+        "C06",
+        "C08"
+      ]
+    },
+    "C08": {
+      "zone": "C",
+      "d_entree": 250,
+      "d_sortie": 20,
+      "type": "electrique",
+      "manoeuvre_base": 0.2,
+      "voisins": [
+        "C07"
+      ]
+    }
+  }
+}
