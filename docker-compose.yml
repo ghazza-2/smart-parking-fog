@@ -54,14 +54,14 @@ services:
   sim-a:
     <<: *sim
     profiles: ["all", "pc1"]
-    environment: {MQTT_HOST: "${MQTT_HOST:-mosquitto}", ZONES: "A", MODE: "csv"}
+    environment: {MQTT_HOST: "${MQTT_HOST:-mosquitto}", ZONES: "A"}
 
   sim-b:
     <<: *sim
     profiles: ["all", "pc2"]
-    environment: {MQTT_HOST: "${MQTT_HOST:-mosquitto}", ZONES: "B", MODE: "csv"}
+    environment: {MQTT_HOST: "${MQTT_HOST:-mosquitto}", ZONES: "B"}
 
   sim-c:
     <<: *sim
     profiles: ["all", "pc3"]
-    environment: {MQTT_HOST: "${MQTT_HOST:-mosquitto}", ZONES: "C", MODE: "csv"}
+    environment: {MQTT_HOST: "${MQTT_HOST:-mosquitto}", ZONES: "C"}
