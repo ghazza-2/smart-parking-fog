@@ -22,6 +22,6 @@ timeouts:
 # Simulation depuis le CSV Kaggle : ADAPTER après avoir ouvert le fichier réel.
 csv:
   fichier: /data/raw/smart_parking.csv
-  col_place: parking_spot_id
-  col_statut: occupancy_status
-  valeurs_occupe: ["Occupied", "occupied", "1", "True"]
+  col_place: Parking_Spot_ID
+  col_statut: Occupancy_Status
+  valeurs_occupe: ["Occupied"]
