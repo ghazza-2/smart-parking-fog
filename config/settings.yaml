@@ -1,67 +1,27 @@
-# Profils :
-#   all  -> tout sur une seule machine (développement)
-#   pc1  -> broker + zone A + simulateur A + nœud d'entrée
-#   pc2  -> zone B + simulateur B
-#   pc3  -> zone C + simulateur C
-# Les zones n'utilisent PAS depends_on : le code se reconnecte tout seul au broker,
-# ce qui permet de démarrer les PC dans n'importe quel ordre.
+# Poids du score (somme = 1). Les critères sont normalisés entre 0 (meilleur) et 1 (pire).
+poids:
+  d_entree: 0.25
+  d_sortie: 0.10
+  occ_zone: 0.20
+  manoeuvre: 0.20
+  occ_prevue: 0.25      # ajouté par le nœud d'entrée (modèle prédictif)
 
-x-zone: &zone
-  build: {context: ., dockerfile: zone/Dockerfile}
-  environment: &zone-env
-    MQTT_HOST: ${MQTT_HOST:-mosquitto}
-  volumes: ["./config:/config:ro"]
-  restart: unless-stopped
+anti_rebond_s: 3        # une place doit rester stable ce temps avant d'être candidate
+capteur_timeout_s: 30   # capteur muet au-delà : état "inconnu" (compté occupé)
+verrou_ttl_s: 90        # durée d'un verrou de place
+heartbeat_s: 2
+heartbeat_timeout_s: 6  # zone muette au-delà : exclue du guidage
+penalite_voisin: 0.05   # petite pénalité pour une place hors de la zone souhaitée
+essais_verrou: 3        # nombre de candidats essayés si le verrou échoue
 
-x-sim: &sim
-  build: {context: ., dockerfile: simulator/Dockerfile}
-  volumes: ["./config:/config:ro", "./data:/data:ro"]
-  restart: unless-stopped
+timeouts:
+  voisins_s: 1.5        # attente des réponses des zones voisines (côté zone)
+  reponse_zone_s: 3.0   # attente de la réponse d'une zone (côté entrée) > voisins_s
+  verrou_s: 1.5
 
-services:
-  mosquitto:
-    image: eclipse-mosquitto:2
-    profiles: ["all", "pc1"]
-    ports: ["1883:1883", "9001:9001"]
-    volumes: ["./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro"]
-    restart: unless-stopped
-
-  zone-a:
-    <<: *zone
-    profiles: ["all", "pc1"]
-    environment: {<<: *zone-env, ZONE_ID: A}
-
-  zone-b:
-    <<: *zone
-    profiles: ["all", "pc2"]
-    environment: {<<: *zone-env, ZONE_ID: B}
-
-  zone-c:
-    <<: *zone
-    profiles: ["all", "pc3"]
-    environment: {<<: *zone-env, ZONE_ID: C}
-
-  entree:
-    build: {context: ., dockerfile: entree/Dockerfile}
-    profiles: ["all", "pc1"]
-    ports: ["8000:8000"]
-    environment:
-      MQTT_HOST: ${MQTT_HOST:-mosquitto}
-      MODEL_PATH: /models/occupation.joblib
-    volumes: ["./config:/config:ro", "./ml/models:/models:ro"]
-    restart: unless-stopped
-
-  sim-a:
-    <<: *sim
-    profiles: ["all", "pc1"]
-    environment: {MQTT_HOST: "${MQTT_HOST:-mosquitto}", ZONES: "A"}
-
-  sim-b:
-    <<: *sim
-    profiles: ["all", "pc2"]
-    environment: {MQTT_HOST: "${MQTT_HOST:-mosquitto}", ZONES: "B"}
-
-  sim-c:
-    <<: *sim
-    profiles: ["all", "pc3"]
-    environment: {MQTT_HOST: "${MQTT_HOST:-mosquitto}", ZONES: "C"}
+# Simulation depuis le CSV Kaggle : ADAPTER après avoir ouvert le fichier réel.
+csv:
+  fichier: /data/raw/smart_parking.csv
+  col_place: parking_spot_id
+  col_statut: occupancy_status
+  valeurs_occupe: ["Occupied", "occupied", "1", "True"]
