@@ -4,5 +4,5 @@ ENV PYTHONUNBUFFERED=1 PYTHONPATH=/srv CONFIG_DIR=/config
 WORKDIR /srv
 RUN uv pip install --system --no-cache paho-mqtt pyyaml
 COPY common ./common
-COPY simulator/simulate.py ./simulate.py
+COPY simulator/simulate.py simulator/sim_core.py ./
 CMD ["python", "simulate.py"]
