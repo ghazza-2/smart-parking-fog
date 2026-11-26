@@ -62,3 +62,11 @@ def test_attente_timeout_et_reponses():
     a.ouvrir("s", 1)
     a.recevoir("s", "x")
     assert a.attendre("s", 1) == ["x"]
+
+
+def test_verrou_libere_quand_la_voiture_est_garee():
+    from zone_app.locks import Verrous
+    v = Verrous()
+    assert v.prendre("A01", 90, now=0) and v.est_verrouillee("A01", 5)
+    v.liberer("A01")                                  # le capteur a signalé « occupe »
+    assert not v.est_verrouillee("A01", 5) and v.prendre("A01", 90, now=6)
