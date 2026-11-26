@@ -3,48 +3,192 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Smart Parking — Entrée</title>
+<title>Smart Parking : tableau de bord</title>
 <style>
-  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 2rem auto; padding: 0 1rem; }
-  h1 { font-size: 1.3rem; }
-  .zones button { font-size: 1.2rem; padding: 1rem 1.6rem; margin: .3rem; border-radius: 8px;
-                  border: 2px solid #2b6cb0; background: #ebf4ff; cursor: pointer; }
-  .zones button:disabled { opacity: .4; cursor: not-allowed; }
-  .ecran { margin-top: 1.5rem; padding: 1.5rem; background: #111; color: #5eff7a;
-           font-size: 1.8rem; text-align: center; border-radius: 10px; min-height: 3rem; }
-  .etat span { display: inline-block; margin-right: .8rem; }
+:root{--bg:#f6f7f9;--card:#fff;--fg:#1c2230;--mut:#6b7385;--bd:#dde1e8;--ok:#1f9d55;--okb:#dff5e8;--ko:#d64545;--kob:#fbe3e3;
+--rs:#d89a1b;--rsb:#fdf0d3;--un:#8a90a0;--unb:#e8eaee;--ac:#2f6fed;--acb:#e4edff}
+@media(prefers-color-scheme:dark){:root{--bg:#12151c;--card:#1b1f29;--fg:#e8ebf2;--mut:#9aa2b5;--bd:#2c3240;--okb:#17372a;--kob:#44201f;
+--rsb:#41330f;--unb:#2a2e39;--acb:#1b2b4d;--ok:#3ccf7d;--ko:#ff7070;--rs:#f0b84a;--ac:#6c9bff}}
+*{box-sizing:border-box}body{margin:0;font:15px system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+header{padding:14px 20px;display:flex;gap:16px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--bd);background:var(--card)}
+h1{font-size:18px;margin:0}h2{font-size:14px;margin:0 0 10px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+main{max-width:1180px;margin:0 auto;padding:16px;display:grid;gap:16px;grid-template-columns:340px 1fr}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px}
+.span{grid-column:1/-1}
+.pill{padding:3px 10px;border-radius:99px;font-size:13px;background:var(--unb)}
+.pill.ok{background:var(--okb);color:var(--ok)}.pill.ko{background:var(--kob);color:var(--ko)}
+.choices{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.choices button{flex:1 1 130px;padding:10px;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--fg);cursor:pointer;font:inherit;text-align:left}
+.choices button.sel{border-color:var(--ac);background:var(--acb);outline:2px solid var(--ac)}
+.choices small{display:block;color:var(--mut)}
+#go{width:100%;padding:12px;border:0;border-radius:10px;background:var(--ac);color:#fff;font:600 15px system-ui;cursor:pointer}
+#go:disabled{opacity:.5}
+#res{margin-top:12px;padding:12px;border-radius:10px;background:var(--unb);min-height:48px}
+#res.ok{background:var(--okb)}#res.ko{background:var(--kob)}#res b{font-size:20px}
+.zone{margin-bottom:14px}.zone:last-child{margin-bottom:0}
+.zh{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-weight:600}
+.zh .bar{flex:1;height:8px;border-radius:6px;background:var(--okb);margin:0 12px;overflow:hidden}
+.zh .bar i{display:block;height:100%;background:var(--ko)}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+.pl{width:62px;height:58px;border-radius:8px;border:2px solid;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;line-height:1.25;position:relative}
+.pl b{font-size:13px}.pl.libre{background:var(--okb);border-color:var(--ok)}.pl.occupe{background:var(--kob);border-color:var(--ko)}
+.pl.inconnu{background:var(--unb);border-color:var(--un);border-style:dashed}.pl.reservee{background:var(--rsb);border-color:var(--rs)}
+.pl.mienne{outline:3px solid var(--ac);outline-offset:2px;animation:p 1.2s infinite}@keyframes p{50%{outline-color:transparent}}
+.pl.zoneoff{opacity:.55}.pl.occupe{cursor:pointer}.pl.occupe:hover{filter:brightness(.92)}.pl.chg{animation:f 1.6s}@keyframes f{0%{transform:scale(1.18);box-shadow:0 0 0 4px var(--ac)}100%{transform:none;box-shadow:none}}
+.log{list-style:none;margin:0;padding:0;max-height:300px;overflow:auto}.log li{padding:6px 0;border-bottom:1px solid var(--bd);display:flex;gap:10px;align-items:baseline}
+.log time{color:var(--mut);font-size:13px;white-space:nowrap}.chip{padding:1px 8px;border-radius:6px;font-weight:600;font-size:13px;white-space:nowrap}
+.chip.libre{background:var(--okb);color:var(--ok)}.chip.occupe{background:var(--kob);color:var(--ko)}.hint{color:var(--mut);font-size:13px;margin:0 0 10px}td.ko{color:var(--ko);font-weight:600}td.ok{color:var(--ok)}
+.leg{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mut);margin-top:12px}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;border:2px solid;margin-right:5px;vertical-align:-2px}
+svg text{fill:var(--fg);font:600 13px system-ui}svg .s{fill:var(--mut);font:12px system-ui;font-weight:400}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--bd)}th{color:var(--mut);font-weight:500}
+.wrap{overflow-x:auto}#err{display:none;background:var(--kob);color:var(--ko);padding:8px 20px}
 </style>
 </head>
 <body>
-<h1>Bienvenue — choisissez la zone la plus proche de votre provenance</h1>
-<div class="zones" id="zones"></div>
-<div class="etat" id="etat"></div>
-<div class="ecran" id="ecran">En attente d'un véhicule</div>
+<div id="err">Connexion au nœud d’entrée perdue : les données affichées ne sont plus à jour.</div>
+<header><h1>Smart Parking : tableau de bord</h1><span class="pill" id="tot">…</span><span class="pill" id="msg"></span></header>
+<main>
+  <section class="card">
+    <h2>1. Type de véhicule</h2><div class="choices" id="types"></div>
+    <h2>2. Zone souhaitée</h2><div class="choices" id="zones"></div>
+    <button id="go" disabled>Demander une place</button>
+    <div id="res">Choisissez un type de véhicule et une zone.</div>
+  </section>
+  <section class="card">
+    <h2>Architecture du parking</h2>
+    <svg id="archi" viewBox="0 0 700 150" width="100%" role="img" aria-label="Schéma des nœuds"></svg>
+    <div class="leg">Entrée → chaque zone (MQTT) · liens pleins : zones voisines interrogées quand une zone est pleine</div>
+  </section>
+  <section class="card span">
+    <h2>Plan des places (état réel des capteurs)</h2><div id="plan"></div>
+    <div class="leg">
+      <span><i style="background:var(--okb);border-color:var(--ok)"></i>Libre</span>
+      <span><i style="background:var(--kob);border-color:var(--ko)"></i>Occupée</span>
+      <span><i style="background:var(--rsb);border-color:var(--rs)"></i>Réservée (verrou)</span>
+      <span><i style="background:var(--unb);border-color:var(--un);border-style:dashed"></i>Capteur muet / inconnu</span>
+      <span>♿ PMR · ⚡ électrique · 🪪 personnel · le chiffre = distance à l’entrée (m) · <b>cliquez sur une place occupée pour faire partir son véhicule</b></span>
+    </div>
+  </section>
+  <section class="card span">
+    <h2>Pourquoi les places changent d’état</h2>
+    <p class="hint">Rien ne change au hasard : une place change d’état seulement quand une demande lui est attribuée (réservée, puis le véhicule se gare), quand vous faites partir un véhicule, ou lors d’une commande de test.</p>
+    <ul class="log" id="journal"><li>En attente d’un changement…</li></ul>
+  </section>
+  <section class="card span">
+    <h2>Échanges entre les nœuds</h2>
+    <p class="hint">Heartbeat : chaque zone dit « je suis vivante ». Gossip : chaque zone annonce son nombre de places libres aux autres. Une valeur trop ancienne fait considérer la zone comme inconnue.</p>
+    <div class="wrap"><table><thead><tr><th>Zone</th><th>Dernier heartbeat</th><th>Gossip : libres annoncées</th><th>Âge du gossip</th><th>Libres vues par les capteurs</th></tr></thead><tbody id="echg"></tbody></table></div>
+    <div class="leg" id="cpt"></div>
+  </section>
+  <section class="card span">
+    <h2>Dernières décisions du système</h2>
+    <div class="wrap"><table><thead><tr><th>Heure</th><th>Véhicule</th><th>Zone souhaitée</th><th>Résultat</th><th>Score</th></tr></thead>
+    <tbody id="hist"><tr><td colspan="5">Aucune demande pour l’instant.</td></tr></tbody></table></div>
+  </section>
+</main>
 <script>
-const zones = ["A", "B", "C"];
-const box = document.getElementById("zones");
-zones.forEach(z => {
-  const b = document.createElement("button");
-  b.id = "btn-" + z; b.textContent = "Zone " + z;
-  b.onclick = async () => {
-    const r = await fetch("/api/demande", {method: "POST",
-      headers: {"Content-Type": "application/json"}, body: JSON.stringify({zone: z})});
-    const j = await r.json();
-    document.getElementById("ecran").textContent = j.affichage || j.detail || j.statut;
-  };
-  box.appendChild(b);
-});
-async function rafraichir() {
-  try {
-    const etat = await (await fetch("/api/zones")).json();
-    document.getElementById("etat").innerHTML = Object.entries(etat)
-      .map(([z, ok]) => `<span>${ok ? "🟢" : "🔴"} ${z}</span>`).join("");
-    zones.forEach(z => document.getElementById("btn-" + z).disabled = false);
-    const d = await (await fetch("/api/dernier")).json();
-    document.getElementById("ecran").textContent = d.message;
-  } catch (e) { /* entrée injoignable */ }
+const LIB={standard:["🚗","Standard"],pmr:["♿","PMR"],electrique:["⚡","Électrique"],personnel:["🪪","Personnel"]};
+const ICO=t=>(LIB[t]||["",""])[0], NOM=t=>(LIB[t]||[ "",t])[1];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let P=null, E=null, type=null, zone=null, mienne=null, prev={};
+
+function choix(el,items,get,set){
+  el.innerHTML=items.map(i=>`<button data-k="${esc(i.k)}" class="${get()===i.k?"sel":""}">${i.h}</button>`).join("");
+  el.querySelectorAll("button").forEach(b=>b.onclick=()=>{set(b.dataset.k);rend();});
 }
-setInterval(rafraichir, 2000); rafraichir();
+function rend(){
+  if(!P)return;
+  choix($("types"),P.types.map(t=>({k:t,h:`${ICO(t)} ${NOM(t)}`})),()=>type,v=>type=v);
+  const z=E?E.zones:{};
+  choix($("zones"),Object.keys(P.zones).map(k=>{
+    const n=Object.entries(P.places).filter(([i,p])=>p.zone===k).map(([i])=>i);
+    const l=E?n.filter(i=>E.places[i].etat==="libre"&&!E.places[i].reservee).length:"…";
+    return{k,h:`Zone ${k} <small>${z[k]===false?"hors ligne":l+" libre(s) / "+n.length}</small>`};
+  }),()=>zone,v=>zone=v);
+  $("go").disabled=!(type&&zone);
+  if(!E)return;
+  plan();archi();histo();journal();echanges();
+  prev=Object.fromEntries(Object.entries(E.places).map(([i,v])=>[i,v.reservee?"reservee":v.etat]));
+}
+function plan(){
+  const z=Object.keys(P.zones);
+  $("plan").innerHTML=z.map(k=>{
+    const ids=Object.keys(P.places).filter(i=>P.places[i].zone===k).sort((a,b)=>P.places[a].d_entree-P.places[b].d_entree);
+    const occ=ids.filter(i=>E.places[i].etat==="occupe").length, vivante=E.zones[k];
+    return`<div class="zone"><div class="zh"><span>Zone ${k} ${vivante?"":"· hors ligne"}</span>
+      <span class="bar"><i style="width:${ids.length?100*occ/ids.length:0}%"></i></span><span>${occ}/${ids.length} occupées</span></div>
+      <div class="row">${ids.map(i=>{const p=P.places[i],s=E.places[i];
+        const c=s.reservee?"reservee":s.etat, t=s.reservee?"réservée":s.etat;
+        return`<div data-id="${i}" class="pl ${c} ${vivante?"":"zoneoff"} ${i===mienne?"mienne":""} ${prev[i]&&prev[i]!==c?"chg":""}" title="${i} · ${NOM(p.type)} · ${t} · ${p.d_entree} m de l’entrée, ${p.d_sortie} m de la sortie · voisines : ${p.voisins.join(", ")}${s.derniere?"\n"+s.derniere:""}">
+        <b>${i}</b><span>${ICO(p.type)||"&nbsp;"} ${p.d_entree}</span></div>`}).join("")}</div></div>`;
+  }).join("");
+}
+function archi(){
+  const z=Object.keys(P.zones), W=700, dx=W/(z.length+1), x=i=>dx*(i+1), ey=24, zy=105;
+  let s=`<rect x="${W/2-50}" y="2" width="100" height="40" rx="8" fill="var(--acb)" stroke="var(--ac)"/><text x="${W/2}" y="26" text-anchor="middle">Nœud d’entrée</text>`;
+  z.forEach((k,i)=>{s+=`<line x1="${W/2}" y1="42" x2="${x(i)}" y2="${zy-26}" stroke="var(--un)" stroke-dasharray="4 4"/>`;
+    (P.zones[k].voisins||[]).forEach(v=>{const j=z.indexOf(v);if(j>i)s+=`<line x1="${x(i)+34}" y1="${zy}" x2="${x(j)-34}" y2="${zy}" stroke="var(--fg)" stroke-width="2"/>`;});});
+  z.forEach((k,i)=>{const n=Object.values(P.places).filter(p=>p.zone===k).length,
+      l=Object.keys(P.places).filter(id=>P.places[id].zone===k&&E.places[id].etat==="libre"&&!E.places[id].reservee).length, ok=E.zones[k];
+    s+=`<rect x="${x(i)-34}" y="${zy-26}" width="68" height="52" rx="10" fill="${ok?"var(--okb)":"var(--kob)"}" stroke="${ok?"var(--ok)":"var(--ko)"}" stroke-width="2"/>
+    <text x="${x(i)}" y="${zy-4}" text-anchor="middle">Zone ${k}</text><text class="s" x="${x(i)}" y="${zy+14}" text-anchor="middle">${ok?l+"/"+n+" libres":"hors ligne"}</text>`;});
+  $("archi").innerHTML=s;
+}
+function histo(){
+  const h=E.historique;
+  $("hist").innerHTML=h.length?h.map(d=>{
+    const r=d.statut==="ok"?`Zone ${esc(d.zone)}, place <b>${esc(d.place)}</b>${d.hors_zone?" (hors zone souhaitée)":""}`:
+      ({complet:"Parking complet",echec_verrou:"Échec du verrou",indisponible:"Service indisponible"}[d.statut]||esc(d.statut));
+    return`<tr><td>${new Date(d.ts*1000).toLocaleTimeString("fr-FR")}</td><td>${ICO(d.type)} ${esc(NOM(d.type))}</td><td>${esc(d.zone_souhaitee)}</td><td>${r}</td><td>${d.score_final==null?"–":d.score_final.toFixed(3)}</td></tr>`;
+  }).join(""):`<tr><td colspan="5">Aucune demande pour l’instant.</td></tr>`;
+}
+function journal(){
+  const j=E.evenements;
+  $("journal").innerHTML=j.length?j.map(e=>`<li><time>${new Date(e.ts*1000).toLocaleTimeString("fr-FR")}</time><span class="chip ${esc(e.etat)}">${esc(e.place)} → ${e.etat==="occupe"?"occupée":"libre"}</span><span>${esc(e.texte)}</span></li>`).join(""):"<li>En attente d’un changement…</li>";
+}
+function echanges(){
+  const X=E.echanges, f=(v,max)=>v==null?"<td class=ko>aucun message</td>":`<td class="${v>max?"ko":"ok"}">il y a ${v} s</td>`;
+  $("echg").innerHTML=Object.keys(P.zones).map(k=>{
+    const z=X.zones[k], g=z.gossip, vu=Object.keys(P.places).filter(i=>P.places[i].zone===k&&E.places[i].etat==="libre"&&!E.places[i].reservee).length;
+    return`<tr><td>Zone ${k}</td>${f(z.heartbeat_age,X.seuils.heartbeat_s)}<td>${g?g.libres+" / "+g.total:"–"}</td>${f(g&&g.age,X.seuils.gossip_s)}<td>${vu}${g&&g.libres!==vu?" (écart transitoire avec le gossip)":""}</td></tr>`;}).join("");
+  const c=X.compteurs,m=Math.max(X.depuis_s,1)/60,r=n=>`${n||0} (${((n||0)/m).toFixed(0)}/min)`;
+  $("cpt").textContent=`Messages reçus par l’entrée depuis ${X.depuis_s} s : heartbeats ${r(c.heartbeat)} · gossip ${r(c.gossip)} · télémétrie capteurs ${r(c.telemetrie)}`;
+}
+function entete(){
+  const ids=Object.keys(E.places), v=ids.filter(i=>E.places[i].etat==="libre"&&!E.places[i].reservee).length;
+  const mu=ids.filter(i=>E.places[i].etat==="inconnu").length;
+  $("tot").textContent=`${v} libres / ${ids.length} places`+(mu?` · ${mu} capteur(s) muet(s)`:"");
+  const vivantes=Object.values(E.zones).filter(Boolean).length;
+  $("msg").className="pill "+(vivantes===Object.keys(E.zones).length?"ok":"ko");
+  $("msg").textContent=`${vivantes}/${Object.keys(E.zones).length} zones en ligne`;
+}
+async function maj(){
+  try{
+    if(!P)P=await (await fetch("/api/parking")).json();
+    E=await (await fetch("/api/etat")).json(); $("err").style.display="none"; entete();
+  }catch(e){$("err").style.display="block";}
+  rend();
+}
+$("go").onclick=async()=>{
+  $("go").disabled=true;$("res").className="";$("res").textContent="Recherche de la meilleure place…";
+  try{
+    const r=await fetch("/api/demande",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({zone,type})});
+    const d=await r.json();
+    if(r.ok&&d.statut==="ok"){mienne=d.place;$("res").className="ok";
+      $("res").innerHTML=`<b>Zone ${esc(d.zone)}, place ${esc(d.place)}</b><br>Score ${d.score_final.toFixed(3)}${d.hors_zone_souhaitee?` · zone ${esc(zone)} pleine ou indisponible, place proposée ailleurs`:""}<br><small>Place réservée pendant quelques instants.</small>`;}
+    else{mienne=null;$("res").className="ko";$("res").textContent=({complet:"Parking complet pour ce type de véhicule.",echec_verrou:"La place a été prise entre-temps, réessayez."}[d.statut])||d.detail||"Service indisponible.";}
+  }catch(e){$("res").className="ko";$("res").textContent="Nœud d’entrée injoignable.";}
+  $("go").disabled=false;maj();
+};
+$("plan").onclick=async e=>{
+  const t=e.target.closest(".pl.occupe"); if(!t)return;
+  await fetch("/api/depart",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({place:t.dataset.id})});
+  maj();
+};
+maj();setInterval(maj,1500);
 </script>
 </body>
 </html>
