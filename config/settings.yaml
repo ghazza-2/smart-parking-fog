@@ -10,18 +10,20 @@ anti_rebond_s: 3        # une place doit rester stable ce temps avant d'être ca
 capteur_timeout_s: 30   # capteur muet au-delà : état "inconnu" (compté occupé)
 verrou_ttl_s: 90        # durée d'un verrou de place
 heartbeat_s: 2
-heartbeat_timeout_s: 6  # zone muette au-delà : exclue du guidage
+heartbeat_timeout_s: 6  # zone muette au-delà : exclue du guidage (statut "inconnue")
+gossip_s: 3             # période de publication de l'état d'une zone (places libres)
+gossip_peremption_s: 10 # un état gossip plus vieux que ça n'est plus utilisé
 penalite_voisin: 0.05   # petite pénalité pour une place hors de la zone souhaitée
 essais_verrou: 3        # nombre de candidats essayés si le verrou échoue
+tours_verrou: 3         # si tous échouent (conducteurs simultanés) : nombre de nouvelles recherches avant d'abandonner
 
 timeouts:
   voisins_s: 1.5        # attente des réponses des zones voisines (côté zone)
   reponse_zone_s: 3.0   # attente de la réponse d'une zone (côté entrée) > voisins_s
   verrou_s: 1.5
 
-# Simulation depuis le CSV Kaggle : ADAPTER après avoir ouvert le fichier réel.
-csv:
-  fichier: /data/raw/smart_parking.csv
-  col_place: parking_spot_id
-  col_statut: occupancy_status
-  valeurs_occupe: ["Occupied", "occupied", "1", "True"]
+# Capteurs simulés : AUCUN changement aléatoire. Une place ne change que lorsqu'une demande lui est attribuée
+# (le conducteur guidé s'y gare), ou sur commande (départ d'un véhicule, zone saturée...).
+simulation:
+  occupees_au_depart: [A03, A05, B02, B06, C03, C05]   # places occupées au démarrage (état fixe, modifiable)
+  delai_arrivee_guidee_s: 8      # secondes entre l'attribution et le stationnement du conducteur (< verrou_ttl_s)
