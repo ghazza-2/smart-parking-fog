@@ -4,6 +4,9 @@ AFFICHAGE = "parking/entree/affichage"
 HEARTBEAT_ALL = "parking/+/heartbeat"
 REPONSE_ALL = "parking/+/reponse"
 VERROU_ACK_ALL = "parking/+/verrou/ack"
+GOSSIP_ALL = "parking/+/gossip"
+TELEMETRIE_ALL = "parking/+/telemetrie/+"   # lu par l'entrée pour le tableau de bord
+SIM_COMMANDE = "parking/simulateur/commande"   # outil de test -> simulateurs
 
 
 def telemetrie(zone, place):        # simulateur/capteur -> zone
@@ -40,3 +43,7 @@ def verrou_ack(zone):               # zone -> entrée
 
 def heartbeat(zone):
     return f"parking/{zone}/heartbeat"
+
+
+def gossip(zone):                   # zone -> toutes les zones : places libres
+    return f"parking/{zone}/gossip"
