@@ -42,6 +42,17 @@ main{max-width:1180px;margin:0 auto;padding:16px;display:grid;gap:16px;grid-temp
 .leg{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mut);margin-top:12px}
 .leg i{display:inline-block;width:12px;height:12px;border-radius:3px;border:2px solid;margin-right:5px;vertical-align:-2px}
 svg text{fill:var(--fg);font:600 13px system-ui}svg .s{fill:var(--mut);font:12px system-ui;font-weight:400}
+/* vue de dessus */
+#archi .sp rect.c{stroke-width:1.5}
+#archi .sp.libre rect.c{fill:var(--okb);stroke:var(--ok)}
+#archi .sp.occupe rect.c{fill:var(--kob);stroke:var(--ko);cursor:pointer}
+#archi .sp.reservee rect.c{fill:var(--rsb);stroke:var(--rs)}
+#archi .sp.inconnu rect.c{fill:var(--unb);stroke:var(--un);stroke-dasharray:3 2}
+#archi .sp.mienne rect.c{stroke:var(--ac);stroke-width:3;animation:p2 1.2s infinite}@keyframes p2{50%{stroke-opacity:.2}}
+#archi .sp.occupe{cursor:pointer}#archi .sp.occupe:hover{filter:brightness(.92)}
+#archi .sp text{font:9px system-ui;font-weight:600;pointer-events:none}
+#archi .sp.occupe text{fill:#fff}
+#archi .shop text{font:600 11px system-ui}
 table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--bd)}th{color:var(--mut);font-weight:500}
 .wrap{overflow-x:auto}#err{display:none;background:var(--kob);color:var(--ko);padding:8px 20px}
 </style>
@@ -57,9 +68,9 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
     <div id="res">Choisissez un type de véhicule et une zone.</div>
   </section>
   <section class="card">
-    <h2>Architecture du parking</h2>
-    <svg id="archi" viewBox="0 0 700 150" width="100%" role="img" aria-label="Schéma des nœuds"></svg>
-    <div class="leg">Entrée → chaque zone (MQTT) · liens pleins : zones voisines interrogées quand une zone est pleine</div>
+    <h2>Architecture du parking (vue de dessus)</h2>
+    <svg id="archi" viewBox="0 0 760 345" width="100%" role="img" aria-label="Vue de dessus du parking : entrée, sortie, zones et magasins"></svg>
+    <div class="leg">Entrée ➜ voie de circulation ➜ zones ➜ sortie · magasins le long de l’allée piétonne · cliquez sur un véhicule pour le faire partir</div>
   </section>
   <section class="card span">
     <h2>Plan des places (état réel des capteurs)</h2><div id="plan"></div>
@@ -95,6 +106,9 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 let P=null, E=null, type=null, zone=null, mienne=null, prev={};
 
+/* magasins (décor de la vue de dessus) */
+const SHOPS=[["🛒","Supermarché"],["💊","Pharmacie"],["🥖","Boulangerie"],["👕","Mode"],["☕","Café"]];
+
 function choix(el,items,get,set){
   el.innerHTML=items.map(i=>`<button data-k="${esc(i.k)}" class="${get()===i.k?"sel":""}">${i.h}</button>`).join("");
   el.querySelectorAll("button").forEach(b=>b.onclick=()=>{set(b.dataset.k);rend();});
@@ -127,14 +141,65 @@ function plan(){
   }).join("");
 }
 function archi(){
-  const z=Object.keys(P.zones), W=700, dx=W/(z.length+1), x=i=>dx*(i+1), ey=24, zy=105;
-  let s=`<rect x="${W/2-50}" y="2" width="100" height="40" rx="8" fill="var(--acb)" stroke="var(--ac)"/><text x="${W/2}" y="26" text-anchor="middle">Nœud d’entrée</text>`;
-  z.forEach((k,i)=>{s+=`<line x1="${W/2}" y1="42" x2="${x(i)}" y2="${zy-26}" stroke="var(--un)" stroke-dasharray="4 4"/>`;
-    (P.zones[k].voisins||[]).forEach(v=>{const j=z.indexOf(v);if(j>i)s+=`<line x1="${x(i)+34}" y1="${zy}" x2="${x(j)-34}" y2="${zy}" stroke="var(--fg)" stroke-width="2"/>`;});});
-  z.forEach((k,i)=>{const n=Object.values(P.places).filter(p=>p.zone===k).length,
-      l=Object.keys(P.places).filter(id=>P.places[id].zone===k&&E.places[id].etat==="libre"&&!E.places[id].reservee).length, ok=E.zones[k];
-    s+=`<rect x="${x(i)-34}" y="${zy-26}" width="68" height="52" rx="10" fill="${ok?"var(--okb)":"var(--kob)"}" stroke="${ok?"var(--ok)":"var(--ko)"}" stroke-width="2"/>
-    <text x="${x(i)}" y="${zy-4}" text-anchor="middle">Zone ${k}</text><text class="s" x="${x(i)}" y="${zy+14}" text-anchor="middle">${ok?l+"/"+n+" libres":"hors ligne"}</text>`;});
+  const z=Object.keys(P.zones), n=z.length, W=760;
+  const LX=20, LW=W-40, gap=16;                    // emprise du parking
+  const zw=(LW-40-(n-1)*gap)/n;                    // largeur d'une zone
+  const rowH=40, aisle=38, zTop=124, roadY=265, roadH=40;
+  let s="";
+
+  /* magasins */
+  const sw0=(LW-(SHOPS.length-1)*8)/SHOPS.length;
+  s+=`<text class="s" x="${LX}" y="12">Galerie commerciale</text>`;
+  SHOPS.forEach((m,i)=>{const x=LX+i*(sw0+8);
+    s+=`<g class="shop"><rect x="${x}" y="18" width="${sw0}" height="44" rx="6" fill="var(--unb)" stroke="var(--bd)"/>
+    <text x="${x+sw0/2}" y="38" text-anchor="middle" style="font-size:16px">${m[0]}</text>
+    <text x="${x+sw0/2}" y="54" text-anchor="middle">${m[1]}</text>
+    <rect x="${x+sw0/2-9}" y="60" width="18" height="4" rx="2" fill="var(--ac)"/></g>`;});
+
+  /* allée piétonne */
+  s+=`<rect x="${LX}" y="68" width="${LW}" height="22" fill="none" stroke="var(--bd)" stroke-dasharray="2 4"/>
+      <text class="s" x="${W/2}" y="83" text-anchor="middle">Allée piétonne · accès aux magasins</text>`;
+
+  /* emprise du parking */
+  s+=`<rect x="${LX}" y="95" width="${LW}" height="240" rx="10" fill="var(--bg)" stroke="var(--bd)" stroke-width="2"/>`;
+
+  /* voie de circulation */
+  s+=`<rect x="0" y="${roadY}" width="${W}" height="${roadH}" fill="var(--unb)"/>
+      <line x1="0" y1="${roadY+roadH/2}" x2="${W}" y2="${roadY+roadH/2}" stroke="var(--un)" stroke-dasharray="10 8"/>`;
+  [140,300,460,620].forEach(x=>{s+=`<text x="${x}" y="${roadY+roadH/2+5}" text-anchor="middle" style="fill:var(--mut);font-size:16px">➜</text>`;});
+
+  /* zones et places */
+  z.forEach((k,i)=>{
+    const zx=LX+20+i*(zw+gap), ok=E.zones[k];
+    const ids=Object.keys(P.places).filter(id=>P.places[id].zone===k).sort((a,b)=>P.places[a].d_entree-P.places[b].d_entree);
+    const l=ids.filter(id=>E.places[id].etat==="libre"&&!E.places[id].reservee).length;
+    const per=Math.max(1,Math.ceil(ids.length/2)), sw=Math.min(34,(zw-12)/per), off=(zw-per*sw)/2;
+    const bh=rowH*2+aisle+12;
+    s+=`<rect x="${zx}" y="${zTop-6}" width="${zw}" height="${bh}" rx="8" fill="var(--card)" stroke="${ok?"var(--ok)":"var(--ko)"}" stroke-width="2" ${ok?"":'stroke-dasharray="5 4"'}/>`;
+    s+=`<text x="${zx+zw/2}" y="${zTop-12}" text-anchor="middle">Zone ${esc(k)} <tspan class="s">${ok?l+"/"+ids.length+" libres":"hors ligne"}</tspan></text>`;
+    s+=`<line x1="${zx+8}" y1="${zTop+rowH+aisle/2}" x2="${zx+zw-8}" y2="${zTop+rowH+aisle/2}" stroke="var(--bd)" stroke-dasharray="6 5"/>`;
+    s+=`<line x1="${zx+zw/2}" y1="${zTop-6+bh}" x2="${zx+zw/2}" y2="${roadY}" stroke="var(--un)" stroke-width="3"/>`;
+    ids.forEach((id,j)=>{
+      const st=E.places[id], c=st.reservee?"reservee":st.etat, p=P.places[id];
+      const x=zx+off+Math.floor(j/2)*sw, y=j%2===0?zTop+rowH+aisle:zTop;
+      const t=st.reservee?"réservée":st.etat, ic=ICO(p.type);
+      s+=`<g class="sp ${c} ${id===mienne?"mienne":""} ${ok?"":"zoneoff"}" data-id="${esc(id)}" ${ok?"":'opacity=".55"'}>
+        <title>${esc(id)} · ${esc(NOM(p.type))} · ${t} · ${p.d_entree} m de l’entrée, ${p.d_sortie} m de la sortie</title>
+        <rect class="c" x="${x+1}" y="${y+1}" width="${sw-2}" height="${rowH-2}" rx="4"/>
+        ${c==="occupe"?`<rect x="${x+sw*.22}" y="${y+6}" width="${sw*.56}" height="${rowH-12}" rx="5" fill="var(--ko)"/>`:""}
+        <text x="${x+sw/2}" y="${y+rowH/2+3}" text-anchor="middle">${sw>=22?esc(id):""}</text>
+        ${ic&&p.type!=="standard"?`<text x="${x+sw/2}" y="${y+11}" text-anchor="middle" style="font-size:10px">${ic}</text>`:""}</g>`;
+    });
+  });
+
+  /* portes d'entrée et de sortie */
+  s+=`<g><rect x="6" y="${roadY+4}" width="26" height="${roadH-8}" rx="4" fill="var(--acb)" stroke="var(--ac)" stroke-width="2"/>
+      <rect x="10" y="${roadY+roadH/2-2}" width="20" height="4" fill="var(--ac)"/>
+      <text x="${LX}" y="${roadY+roadH+16}" text-anchor="start" style="fill:var(--ac)">ENTRÉE</text>
+      <text class="s" x="${LX}" y="${roadY+roadH+30}" text-anchor="start">nœud d’entrée</text></g>`;
+  s+=`<g><rect x="${W-32}" y="${roadY+4}" width="26" height="${roadH-8}" rx="4" fill="var(--kob)" stroke="var(--ko)" stroke-width="2"/>
+      <rect x="${W-30}" y="${roadY+roadH/2-2}" width="20" height="4" fill="var(--ko)"/>
+      <text x="${W-LX}" y="${roadY+roadH+16}" text-anchor="end" style="fill:var(--ko)">SORTIE</text></g>`;
   $("archi").innerHTML=s;
 }
 function histo(){
@@ -183,11 +248,14 @@ $("go").onclick=async()=>{
   }catch(e){$("res").className="ko";$("res").textContent="Nœud d’entrée injoignable.";}
   $("go").disabled=false;maj();
 };
-$("plan").onclick=async e=>{
-  const t=e.target.closest(".pl.occupe"); if(!t)return;
-  await fetch("/api/depart",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({place:t.dataset.id})});
+const depart=async e=>{
+  const t=e.target.closest(".pl.occupe, .sp.occupe"); if(!t)return;
+  const id=t.dataset.id||t.getAttribute("data-id");
+  await fetch("/api/depart",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({place:id})});
   maj();
 };
+$("plan").onclick=depart;
+$("archi").onclick=depart;
 maj();setInterval(maj,1500);
 </script>
 </body>
