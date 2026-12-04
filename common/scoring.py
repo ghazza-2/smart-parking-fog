@@ -1,5 +1,5 @@
 """Fonction de score (0 = meilleur, 1 = pire). La zone calcule tout sauf l'occupation prévue,
-ajoutée ensuite par le nœud d'entrée grâce au modèle prédictif."""
+ajoutée ensuite par le nœud qui décide grâce au modèle prédictif."""
 
 PENALITE = {0: 0.0, 1: 0.25, 2: 0.6}
 

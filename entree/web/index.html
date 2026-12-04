@@ -55,6 +55,14 @@ svg text{fill:var(--fg);font:600 13px system-ui}svg .s{fill:var(--mut);font:12px
 #archi .shop text{font:600 11px system-ui}
 table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--bd)}th{color:var(--mut);font-weight:500}
 .wrap{overflow-x:auto}#err{display:none;background:var(--kob);color:var(--ko);padding:8px 20px}
+.tr-ctl{display:flex;gap:18px;flex-wrap:wrap;align-items:center;font-size:13px;margin-bottom:8px}
+.tr-box{max-height:360px;overflow:auto;border:1px solid var(--bd,#e5e7eb);border-radius:8px}
+#trace{font-family:ui-monospace,Consolas,monospace;font-size:12.5px}#trace th{position:sticky;top:0;background:#f3f4f6;z-index:1}
+#trace td{white-space:nowrap;padding:4px 8px}#trace td.d{white-space:normal;min-width:260px}
+.tg{display:inline-block;padding:1px 8px;border-radius:999px;font-weight:600;font-size:11.5px}
+.tg.recherche{background:#dbeafe;color:#1d4ed8}.tg.verrou{background:#ffedd5;color:#c2410c}
+.tg.gossip{background:#e5e7eb;color:#4b5563}.tg.demande{background:#ede9fe;color:#6d28d9}
+tr.rep td{background:#fafafa}tr.ko td.d,tr.ko td.res{color:var(--ko);font-weight:600}
 </style>
 </head>
 <body>
@@ -73,6 +81,21 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
     <div class="leg">Entrée ➜ voie de circulation ➜ zones ➜ sortie · magasins le long de l’allée piétonne · cliquez sur un véhicule pour le faire partir</div>
   </section>
   <section class="card span">
+    <h2>Réseau des nœuds fog (pair-à-pair)</h2>
+    <svg id="reseau" viewBox="0 0 760 170" width="100%" role="img" aria-label="Nœuds de zone reliés à leurs voisins directs ; l’entrée affiche seulement leur état"></svg>
+    <div class="leg">Chaque nœud décide seul et ne parle qu’à ses voisins directs (trait plein : lien en bon état). L’entrée (pointillés) ne fait que transmettre la demande du conducteur et afficher cette vue d’ensemble. Un lien qui s’épaissit en bleu (violet pour l’entrée) vient de transporter un message il y a moins de 4 s.</div>
+  </section>
+  <section class="card span">
+    <h2>Messages échangés entre les nœuds (vue « Wireshark »)</h2>
+    <p class="hint">Chaque ligne est un message réel : <b>source ➜ destination</b>. Chaque requête est suivie de sa réponse (source et destination inversées) avec sa durée. Si B est pleine, on voit B interroger A <i>et</i> C ; si C est derrière B, on voit la recherche relayée de B vers C.</p>
+    <div class="tr-ctl">
+      <label><input type="checkbox" id="trGossip"> afficher heartbeat / gossip (toutes les 2 s)</label>
+      <label><input type="checkbox" id="trPause"> figer l’affichage</label>
+      <span id="trN" class="hint" style="margin:0"></span>
+    </div>
+    <div class="tr-box"><table id="trace"><thead><tr><th>Heure</th><th>Source</th><th>➜</th><th>Destination</th><th>Type</th><th>N° recherche</th><th>Contenu</th><th>Durée</th></tr></thead><tbody id="trb"></tbody></table></div>
+  </section>
+  <section class="card span">
     <h2>Plan des places (état réel des capteurs)</h2><div id="plan"></div>
     <div class="leg">
       <span><i style="background:var(--okb);border-color:var(--ok)"></i>Libre</span>
@@ -88,15 +111,15 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
     <ul class="log" id="journal"><li>En attente d’un changement…</li></ul>
   </section>
   <section class="card span">
-    <h2>Échanges entre les nœuds</h2>
-    <p class="hint">Heartbeat : chaque zone dit « je suis vivante ». Gossip : chaque zone annonce son nombre de places libres aux autres. Une valeur trop ancienne fait considérer la zone comme inconnue.</p>
-    <div class="wrap"><table><thead><tr><th>Zone</th><th>Dernier heartbeat</th><th>Gossip : libres annoncées</th><th>Âge du gossip</th><th>Libres vues par les capteurs</th></tr></thead><tbody id="echg"></tbody></table></div>
+    <h2>Échanges entre les nœuds voisins</h2>
+    <p class="hint">Toutes les quelques secondes, chaque nœud envoie à ses voisins directs un message contenant son heartbeat (« je suis vivant ») et son gossip (« j’ai N places libres »). Un voisin muet est considéré comme inconnu et n’est plus interrogé.</p>
+    <div class="wrap"><table><thead><tr><th>Lien (nœud ➜ son voisin)</th><th>Statut du voisin</th><th>Dernier heartbeat reçu</th><th>Gossip : libres annoncées</th><th>Âge du gossip</th><th>Libres vues par les capteurs du voisin</th></tr></thead><tbody id="echg"></tbody></table></div>
     <div class="leg" id="cpt"></div>
   </section>
   <section class="card span">
-    <h2>Dernières décisions du système</h2>
-    <div class="wrap"><table><thead><tr><th>Heure</th><th>Véhicule</th><th>Zone souhaitée</th><th>Résultat</th><th>Score</th></tr></thead>
-    <tbody id="hist"><tr><td colspan="5">Aucune demande pour l’instant.</td></tr></tbody></table></div>
+    <h2>Dernières décisions (prises par les nœuds de zone)</h2>
+    <div class="wrap"><table><thead><tr><th>Heure</th><th>Véhicule</th><th>Zone souhaitée</th><th>Résultat</th><th>Score</th><th>Nœud décideur ➜ chemin</th></tr></thead>
+    <tbody id="hist"><tr><td colspan="6">Aucune demande pour l’instant.</td></tr></tbody></table></div>
   </section>
 </main>
 <script>
@@ -124,7 +147,7 @@ function rend(){
   }),()=>zone,v=>zone=v);
   $("go").disabled=!(type&&zone);
   if(!E)return;
-  plan();archi();histo();journal();echanges();
+  plan();archi();reseau();trace();histo();journal();echanges();
   prev=Object.fromEntries(Object.entries(E.places).map(([i,v])=>[i,v.reservee?"reservee":v.etat]));
 }
 function plan(){
@@ -207,20 +230,59 @@ function histo(){
   $("hist").innerHTML=h.length?h.map(d=>{
     const r=d.statut==="ok"?`Zone ${esc(d.zone)}, place <b>${esc(d.place)}</b>${d.hors_zone?" (hors zone souhaitée)":""}`:
       ({complet:"Parking complet",echec_verrou:"Échec du verrou",indisponible:"Service indisponible"}[d.statut]||esc(d.statut));
-    return`<tr><td>${new Date(d.ts*1000).toLocaleTimeString("fr-FR")}</td><td>${ICO(d.type)} ${esc(NOM(d.type))}</td><td>${esc(d.zone_souhaitee)}</td><td>${r}</td><td>${d.score_final==null?"–":d.score_final.toFixed(3)}</td></tr>`;
-  }).join(""):`<tr><td colspan="5">Aucune demande pour l’instant.</td></tr>`;
+    const ch=d.statut!=="ok"?"–":(d.chemin&&d.chemin.length>1?`${esc(d.noeud)} ➜ ${d.chemin.map(esc).join(" ➜ ")}`:`${esc(d.noeud)} (local)`);
+    return`<tr><td>${new Date(d.ts*1000).toLocaleTimeString("fr-FR")}</td><td>${ICO(d.type)} ${esc(NOM(d.type))}</td><td>${esc(d.zone_souhaitee)}</td><td>${r}</td><td>${d.score_final==null?"–":d.score_final.toFixed(3)}</td><td>${ch}</td></tr>`;
+  }).join(""):`<tr><td colspan="6">Aucune demande pour l’instant.</td></tr>`;
 }
 function journal(){
   const j=E.evenements;
   $("journal").innerHTML=j.length?j.map(e=>`<li><time>${new Date(e.ts*1000).toLocaleTimeString("fr-FR")}</time><span class="chip ${esc(e.etat)}">${esc(e.place)} → ${e.etat==="occupe"?"occupée":"libre"}</span><span>${esc(e.texte)}</span></li>`).join(""):"<li>En attente d’un changement…</li>";
 }
+function libresVus(z){return Object.keys(P.places).filter(i=>P.places[i].zone===z&&E.places[i].etat==="libre"&&!E.places[i].reservee).length;}
 function echanges(){
   const X=E.echanges, f=(v,max)=>v==null?"<td class=ko>aucun message</td>":`<td class="${v>max?"ko":"ok"}">il y a ${v} s</td>`;
-  $("echg").innerHTML=Object.keys(P.zones).map(k=>{
-    const z=X.zones[k], g=z.gossip, vu=Object.keys(P.places).filter(i=>P.places[i].zone===k&&E.places[i].etat==="libre"&&!E.places[i].reservee).length;
-    return`<tr><td>Zone ${k}</td>${f(z.heartbeat_age,X.seuils.heartbeat_s)}<td>${g?g.libres+" / "+g.total:"–"}</td>${f(g&&g.age,X.seuils.gossip_s)}<td>${vu}${g&&g.libres!==vu?" (écart transitoire avec le gossip)":""}</td></tr>`;}).join("");
+  $("echg").innerHTML=X.liens.length?X.liens.map(l=>{
+    const g=l.gossip, vu=libresVus(l.vers);
+    return`<tr><td>${esc(l.de)} ➜ ${esc(l.vers)}</td><td class="${l.statut==="vivante"?"ok":"ko"}">${l.statut}</td>${f(l.heartbeat_age,X.seuils.heartbeat_s)}<td>${g?g.libres+" / "+g.total:"–"}</td>${f(g&&g.age,X.seuils.gossip_s)}<td>${vu}${g&&g.libres!==vu?" (écart transitoire avec le gossip)":""}</td></tr>`;}).join(""):`<tr><td colspan="6">Aucun nœud ne répond.</td></tr>`;
   const c=X.compteurs,m=Math.max(X.depuis_s,1)/60,r=n=>`${n||0} (${((n||0)/m).toFixed(0)}/min)`;
-  $("cpt").textContent=`Messages reçus par l’entrée depuis ${X.depuis_s} s : heartbeats ${r(c.heartbeat)} · gossip ${r(c.gossip)} · télémétrie capteurs ${r(c.telemetrie)}`;
+  $("cpt").textContent=`Messages traités par les nœuds depuis ${X.depuis_s} s : gossip entre voisins ${r(c.gossip_recu)} · recherches relayées par un voisin ${r(c.recherche_recue)} · verrous relayés ${r(c.verrou_recu)} · télémétrie des capteurs, restée locale ${r(c.telemetrie)}`;
+}
+function actifs(){   // liens utilisés par un message applicatif dans les 4 dernières secondes
+  const a=new Set(), t=(E.ts||0)-4;
+  (E.trace||[]).forEach(m=>{ if(m.type!=="gossip"&&m.ts>=t) a.add([m.src,m.dst].sort().join("|")); });
+  return a;
+}
+function trace(){
+  if($("trPause").checked)return;
+  const g=$("trGossip").checked, L=(E.trace||[]).filter(m=>g||m.type!=="gossip").slice(-150).reverse();
+  const hh=ts=>{const d=new Date(ts*1000);return d.toLocaleTimeString("fr-FR")+"."+String(d.getMilliseconds()).padStart(3,"0");};
+  $("trb").innerHTML=L.length?L.map(m=>`<tr class="${m.sens==="reponse"?"rep":""} ${m.ok?"":"ko"}"><td>${hh(m.ts)}</td><td><b>${esc(m.src)}</b></td><td>➜</td><td><b>${esc(m.dst)}</b></td><td><span class="tg ${esc(m.type)}">${esc(m.type)}</span></td><td>${m.req_id?esc(m.req_id):""}</td><td class="d res">${m.sens==="requete"?"requête : ":"réponse : "}${esc(m.detail)}</td><td>${m.ms==null?"":m.ms.toFixed(0)+" ms"}</td></tr>`).join(""):`<tr><td colspan="8">Aucun message pour l’instant : faites une demande de place.</td></tr>`;
+  $("trN").textContent=`${L.length} message(s) affiché(s), du plus récent au plus ancien`;
+}
+function reseau(){
+  const z=Object.keys(P.zones), n=z.length, W=760, gap=W/n, xs=z.map((k,i)=>gap*(i+.5)), y=118, bw=130, bh=46;
+  const lien=(de,vers)=>(E.echanges.liens.find(l=>l.de===de&&l.vers===vers)||{}).statut==="vivante";
+  const paires=[]; z.forEach((a,i)=>P.zones[a].voisins.forEach(b=>{ if(z.indexOf(b)>i)paires.push([a,b]); }));
+  let s=`<g><rect x="${W/2-80}" y="6" width="160" height="34" rx="8" fill="var(--unb)" stroke="var(--un)"/>
+    <text x="${W/2}" y="27" text-anchor="middle" style="fill:var(--fg)" font-size="13">Interface d’entrée</text></g>`;
+  const act=actifs();
+  z.forEach((k,i)=>{ const on=act.has(["Entrée",k].sort().join("|"));
+    s+=`<line x1="${W/2}" y1="40" x2="${xs[i]}" y2="${y-bh/2}" stroke="${on?"#7c3aed":"var(--un)"}" stroke-width="${on?3.5:1}" stroke-dasharray="4 4"/>`; });
+  paires.forEach(([a,b])=>{
+    const ab=lien(a,b), ba=lien(b,a), c=ab&&ba?"var(--ok)":(ab||ba?"var(--rs)":"var(--ko)");
+    const x1=xs[z.indexOf(a)]+bw/2, x2=xs[z.indexOf(b)]-bw/2;
+    const on=act.has([a,b].sort().join("|"));
+    if(on) s+=`<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="#2563eb" stroke-width="10" stroke-opacity=".35"/>`;
+    s+=`<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${on?"#2563eb":c}" stroke-width="${on?5:3}" ${ab||ba?"":'stroke-dasharray="6 5"'}/>
+        <text x="${(x1+x2)/2}" y="${y-8}" text-anchor="middle" style="fill:${c}" font-size="11">${a} ⇄ ${b}</text>`;
+  });
+  z.forEach((k,i)=>{
+    const ok=E.zones[k], tot=Object.keys(P.places).filter(id=>P.places[id].zone===k).length, col=ok?"var(--ok)":"var(--ko)";
+    s+=`<g><rect x="${xs[i]-bw/2}" y="${y-bh/2}" width="${bw}" height="${bh}" rx="10" fill="${ok?"var(--okb)":"var(--kob)"}" stroke="${col}" stroke-width="2"/>
+      <text x="${xs[i]}" y="${y-3}" text-anchor="middle" style="fill:var(--fg)" font-size="14" font-weight="600">Nœud ${esc(k)}</text>
+      <text x="${xs[i]}" y="${y+14}" text-anchor="middle" style="fill:var(--mut)" font-size="12">${ok?libresVus(k)+" libres / "+tot:"hors ligne"}</text></g>`;
+  });
+  $("reseau").innerHTML=s;
 }
 function entete(){
   const ids=Object.keys(E.places), v=ids.filter(i=>E.places[i].etat==="libre"&&!E.places[i].reservee).length;
@@ -228,7 +290,7 @@ function entete(){
   $("tot").textContent=`${v} libres / ${ids.length} places`+(mu?` · ${mu} capteur(s) muet(s)`:"");
   const vivantes=Object.values(E.zones).filter(Boolean).length;
   $("msg").className="pill "+(vivantes===Object.keys(E.zones).length?"ok":"ko");
-  $("msg").textContent=`${vivantes}/${Object.keys(E.zones).length} zones en ligne`;
+  $("msg").textContent=`${vivantes}/${Object.keys(E.zones).length} nœuds en ligne`;
 }
 async function maj(){
   try{
@@ -243,7 +305,7 @@ $("go").onclick=async()=>{
     const r=await fetch("/api/demande",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({zone,type})});
     const d=await r.json();
     if(r.ok&&d.statut==="ok"){mienne=d.place;$("res").className="ok";
-      $("res").innerHTML=`<b>Zone ${esc(d.zone)}, place ${esc(d.place)}</b><br>Score ${d.score_final.toFixed(3)}${d.hors_zone_souhaitee?` · zone ${esc(zone)} pleine ou indisponible, place proposée ailleurs`:""}<br><small>Place réservée pendant quelques instants.</small>`;}
+      $("res").innerHTML=`<b>Zone ${esc(d.zone)}, place ${esc(d.place)}</b><br>Score ${d.score_final.toFixed(3)}${d.hors_zone_souhaitee?` · zone ${esc(zone)} pleine ou indisponible, place proposée ailleurs`:""}${d.via_voisins?`<br><small>Recherche relayée de voisin en voisin : ${d.chemin.map(esc).join(" ➜ ")}</small>`:""}<br><small>Place réservée pendant quelques instants.</small>`;}
     else{mienne=null;$("res").className="ko";$("res").textContent=({complet:"Parking complet pour ce type de véhicule.",echec_verrou:"La place a été prise entre-temps, réessayez."}[d.statut])||d.detail||"Service indisponible.";}
   }catch(e){$("res").className="ko";$("res").textContent="Nœud d’entrée injoignable.";}
   $("go").disabled=false;maj();

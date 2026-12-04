@@ -1,12 +1,16 @@
 """Scénarios de test qui mettent le fog en valeur, exécutés sur le système EN MARCHE (make up).
 
-  uv run python scripts/scenarios.py                  # tous les scénarios (~4 min)
+  uv run python scripts/scenarios.py                  # tous les scénarios (~5 min)
   uv run python scripts/scenarios.py --only 2,3       # certains scénarios
   uv run python scripts/scenarios.py --stop "docker compose stop zone-b" --start "docker compose start zone-b"
 
 0 Aucun changement sans demande        1 Latence de décision locale          4 Capteurs muets (données douteuses écartées)
 2 Concurrence : zéro double attribution   5 Panne d'un nœud de zone (détection + continuité + reprise)
-3 Zone saturée : débordement vers les voisines   6 Bilan : messages traités localement
+3 Zone saturée : débordement vers les voisins   6 Bilan : messages échangés entre nœuds
+7 Cascade pair-à-pair : A pleine, B pleine -> la place vient de C, relayée par B
+8 Indépendance : l'entrée est arrêtée, les nœuds continuent de décider seuls
+9 Le client choisit la zone B, mais B est PLEINE : B interroge ses voisins directs A et C
+10 Le client choisit la zone B, mais B est HORS SERVICE : l'entrée bascule sur un voisin direct (A)
 Chaque scénario affiche des mesures et des vérifications ; code de sortie 1 si une vérification échoue.
 """
 import argparse
@@ -20,15 +24,17 @@ import urllib.error
 import urllib.request
 from collections import Counter
 
-import paho.mqtt.publish as publish
 import yaml
 
-API = os.getenv("API", "http://localhost:8000")
+import brokers
+
+API = os.getenv("API", "http://localhost:8000")                  # interface d'entrée (affichage)
+NOEUD_A = os.getenv("NOEUD_A", "http://localhost:8101")          # API directe du nœud A
 ECHECS = []
 
 
-def http(chemin, corps=None):
-    req = urllib.request.Request(API + chemin, data=None if corps is None else json.dumps(corps).encode(),
+def http(chemin, corps=None, base=None):
+    req = urllib.request.Request((base or API) + chemin, data=None if corps is None else json.dumps(corps).encode(),
                                  headers={"Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=15) as r:
@@ -49,8 +55,7 @@ CHAMPS = {"saturer": "zone", "liberer": "zone", "muet": "cible", "parler": "cibl
 
 def sim(cmd, arg=None):
     msg = {"cmd": cmd, **({CHAMPS[cmd]: arg} if arg is not None else {})}
-    publish.single("parking/simulateur/commande", json.dumps(msg), qos=1,
-                   hostname=os.getenv("MQTT_HOST", "localhost"), port=int(os.getenv("MQTT_PORT", 1883)))
+    brokers.envoyer(msg, arg)   # chaque nœud a son broker local : la commande va au nœud concerné
 
 
 def attendre(cond, timeout, pas=0.4):
@@ -149,7 +154,7 @@ def s3_saturation(plan, cfg, a):
     sim("saturer", "A")
     attendre(lambda: all(http("/api/etat")["places"][i]["etat"] == "occupe" for i, p in plan["places"].items()
                          if p["zone"] == "A"), 15)
-    time.sleep(cfg["gossip_s"] + 1)  # laisse le gossip annoncer « A : 0 libre »
+    time.sleep(cfg["heartbeat_s"] + 1)  # laisse le gossip annoncer « A : 0 libre »
     res = [demande("A") for _ in range(3)]
     zones = Counter(r.get("zone") for r in res if r["statut"] == "ok")
     print(f"   3 demandes pour la zone A -> placées en {dict(zones)} ; messages d'affichage : "
@@ -196,24 +201,108 @@ def s5_panne(plan, cfg, a):
 def s6_bilan(plan, cfg, a):
     titre(6, "bilan : ce qui est resté dans le parking")
     c = http("/api/etat")["echanges"]
-    print(f"   Messages vus par l'entrée en {c['depuis_s']} s : télémétrie {c['compteurs'].get('telemetrie', 0)}, "
-          f"gossip {c['compteurs'].get('gossip', 0)}, heartbeat {c['compteurs'].get('heartbeat', 0)}")
-    print("   Tous ces messages restent sur le réseau local du parking ; aucun cloud n'est sollicité pour décider.")
-    print("   Une architecture centralisée enverrait la télémétrie brute à distance et dépendrait de la connexion.")
+    k = c["compteurs"]
+    print(f"   Depuis {c['depuis_s']} s, cumul sur les nœuds : télémétrie capteurs {k.get('telemetrie', 0)} "
+          f"(restent dans le nœud), gossip entre voisins {k.get('gossip_recu', 0)}, "
+          f"recherches relayées {k.get('recherche_recue', 0)}, verrous relayés {k.get('verrou_recu', 0)}")
+    print("   La télémétrie reste locale ; seuls de petits messages circulent entre voisins directs, "
+          "et aucun cloud ni nœud central n'est sollicité pour décider.")
+
+
+def s7_cascade(plan, cfg, a):
+    titre(7, "cascade pair-à-pair : A pleine et B pleine, la place vient de C via B")
+    preparer(plan, cfg, 3, hors="A")
+    sim("saturer", "A")
+    sim("saturer", "B")
+    attendre(lambda: all(http("/api/etat")["places"][i]["etat"] == "occupe" for i, p in plan["places"].items()
+                         if p["zone"] in "AB"), 15)
+    time.sleep(cfg["heartbeat_s"] + 1)
+    r = demande("A")
+    print(f"   demande pour A -> {r.get('affichage')} ; chemin suivi : {r.get('chemin')}")
+    ok("la place est attribuée dans la zone C", r["statut"] == "ok" and r.get("zone") == "C")
+    ok("la recherche est passée de voisin en voisin : A -> B -> C", r.get("chemin") == ["B", "C"])
+    sim("liberer", "A")
+    sim("liberer", "B")
+
+
+def s8_independance(plan, cfg, a):
+    titre(8, "indépendance : sans l'interface d'entrée, les nœuds décident encore seuls")
+    preparer(plan, cfg, 3)
+    subprocess.run(a.stop_entree, shell=True, check=False, capture_output=True)
+    time.sleep(2)
+    r = http("/api/demande", {"type": "standard"}, base=NOEUD_A)
+    ok("le nœud A attribue une place sans passer par l'entrée", r.get("statut") == "ok", str(r.get("affichage")))
+    subprocess.run(a.start_entree, shell=True, check=False, capture_output=True)
+
+    def entree_revenue():
+        try:
+            return http("/api/etat")["zones"]["A"] is True
+        except (urllib.error.URLError, OSError, KeyError):
+            return False   # l'entrée redémarre
+
+    ok("l'entrée revient et retrouve la vue d'ensemble", attendre(entree_revenue, 40) is not None)
+
+
+def etat_frais():
+    """Vue de l'entrée après son prochain rafraîchissement (elle interroge les nœuds chaque seconde)."""
+    time.sleep(1.6)
+    return http("/api/etat")
+
+
+def recherches_recues():
+    return etat_frais()["echanges"]["compteurs"].get("recherche_recue", 0)
+
+
+def s9_zone_pleine(plan, cfg, a):
+    titre(9, "le client choisit la zone B mais B est pleine : B interroge ses voisins directs A et C")
+    preparer(plan, cfg, 4, hors="B")
+    sim("saturer", "B")
+    attendre(lambda: libres_standard(plan, "B") == 0, 20)
+    time.sleep(cfg["heartbeat_s"] + 1)               # les voisins apprennent que B est pleine (gossip)
+    avant = recherches_recues()
+    r = demande("B")
+    apres = etat_frais()
+    h = apres["historique"][0]
+    print(f"   demande pour B -> {r.get('affichage')} ; décidé par le nœud {h.get('noeud')}, chemin {r.get('chemin')}")
+    ok("la demande est traitée par le nœud B lui-même (zone choisie, en ligne)", h.get("noeud") == "B")
+    ok("B ne peut pas répondre seule : une place est proposée par un voisin", r["statut"] == "ok" and r["zone"] in ("A", "C"))
+    ok("le chemin est direct : B ➜ voisin", r.get("chemin") == [r["zone"]] and r.get("via_voisins") is True)
+    n = apres["echanges"]["compteurs"].get("recherche_recue", 0) - avant
+    ok("B a interrogé ses DEUX voisins directs (A et C)", n == 2, f"{n} recherches reçues")
+    sim("liberer", "B")
+
+
+def s10_zone_hors_service(plan, cfg, a):
+    titre(10, "le client choisit la zone B mais B est hors service : l'entrée bascule sur un voisin direct")
+    preparer(plan, cfg, 3, hors="B")
+    subprocess.run(a.stop, shell=True, check=False, capture_output=True)
+    t = attendre(lambda: http("/api/etat")["zones"]["B"] is False, 30)
+    ok("l'entrée constate que le nœud B est hors ligne", t is not None, f"en {t:.1f} s" if t else "")
+    r = demande("B")
+    h = etat_frais()["historique"][0]
+    print(f"   demande pour B -> {r.get('affichage')} ; décidé par le nœud {h.get('noeud')}")
+    ok("la demande est reprise par un voisin direct de B (nœud A)", h.get("noeud") == "A" and h.get("zone_souhaitee") == "B")
+    ok("le conducteur reçoit quand même une place", r["statut"] == "ok")
+    ok("la place est en A (C n'est joignable que par B, hors service)", r.get("zone") == "A")
+    subprocess.run(a.start, shell=True, check=False, capture_output=True)
+    t = attendre(lambda: http("/api/etat")["zones"]["B"] is True, 40)
+    ok("le nœud B est réintégré après redémarrage", t is not None, f"en {t:.1f} s" if t else "")
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--only", default="0,1,2,3,4,5,6")
+    ap.add_argument("--only", default="0,1,2,3,4,5,6,7,8,9,10")
     ap.add_argument("--stabilite-s", type=int, default=25)
     ap.add_argument("--stop", default="docker compose stop zone-b")
     ap.add_argument("--start", default="docker compose start zone-b")
+    ap.add_argument("--stop-entree", default="docker compose stop entree")
+    ap.add_argument("--start-entree", default="docker compose start entree")
     ap.add_argument("--rtt-cloud-ms", type=int, default=80)
     a = ap.parse_args()
     d = os.getenv("CONFIG_DIR", "config")
     cfg = yaml.safe_load(open(os.path.join(d, "settings.yaml"), encoding="utf-8"))
     plan = http("/api/parking")
-    for n, f in enumerate([s0_stabilite, s1_latence, s2_concurrence, s3_saturation, s4_muets, s5_panne, s6_bilan], 0):
+    for n, f in enumerate([s0_stabilite, s1_latence, s2_concurrence, s3_saturation, s4_muets, s5_panne, s6_bilan, s7_cascade, s8_independance, s9_zone_pleine, s10_zone_hors_service], 0):
         if str(n) in a.only.split(","):
             f(plan, cfg, a)
     sim("auto")

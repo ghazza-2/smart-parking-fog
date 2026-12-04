@@ -1,4 +1,4 @@
-"""Entraîne le modèle d'occupation future (≈ 20 min) et l'exporte pour le nœud d'entrée.
+"""Entraîne le modèle d'occupation future (≈ 20 min) et l'exporte pour les nœuds de zone.
 Usage : uv run python ml/train.py data/processed/occupation.csv
 Colonnes attendues : timestamp, zone, taux_occupation (un relevé régulier par zone)."""
 import sys

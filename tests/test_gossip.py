@@ -35,14 +35,24 @@ def test_gossip_perime():
     assert p.libres("B", 11) is None
 
 
-def test_a_interroger_ignore_muet_et_plein():
+def test_a_interroger_ignore_muet_et_plein_sans_issue():
     p = pairs()
     for z in "BCD":
         p.heartbeat(z, 0)
-    p.gossip("C", 0, 10, 0)          # annoncée pleine
+    p.gossip("C", 0, 10, 0)          # annoncée pleine, et rien derrière elle
     p.gossip("D", 5, 10, 0)
-    assert p.a_interroger(["B", "C", "D", "E"], 1) == ["B", "D"]  # B : pas de gossip, on tente
+    assert p.a_interroger(["B", "C", "D", "E"], 1) == ["B", "D"]  # B : pas de gossip, on tente ; E muette
     assert p.a_interroger(["B", "C", "D"], 8) == []               # tous muets
+
+
+def test_voisin_plein_est_quand_meme_interroge_s_il_peut_relayer():
+    """A-B-C : B est pleine mais C, derrière elle, ne l'est peut-être pas."""
+    p = pairs()
+    p.heartbeat("B", 0)
+    p.gossip("B", 0, 8, 0)
+    topo = {"A": ["B"], "B": ["A", "C"], "C": ["B"]}
+    assert p.a_interroger(["B"], 1, topo, visites={"A"}) == ["B"]          # peut relayer vers C
+    assert p.a_interroger(["B"], 1, topo, visites={"A", "C"}) == []        # C déjà visitée : inutile
 
 
 def test_gossip_plein_perime_ne_bloque_plus():
@@ -60,6 +70,15 @@ def test_transitions():
     assert p.transitions(["B", "C"], 10) == [("B", "vivante", "inconnue")]
 
 
+def test_vue_pour_le_tableau_de_bord():
+    p = pairs()
+    p.heartbeat("B", 10)
+    p.gossip("B", 3, 8, 8)
+    v = p.vue(["B", "C"], 12)
+    assert v["B"] == {"statut": "vivante", "heartbeat_age": 2.0, "gossip": {"libres": 3, "total": 8, "age": 4.0}}
+    assert v["C"] == {"statut": "inconnue", "heartbeat_age": None, "gossip": None}
+
+
 def test_resume_local_exclut_places_verrouillees():
     places = {"A01": {}, "A02": {}, "A03": {}}
     e, v = Etats(places, 3, 30), Verrous()
@@ -70,34 +89,65 @@ def test_resume_local_exclut_places_verrouillees():
     assert resume_local(e, v, 1) == {"libres": 1, "total": 3}
 
 
-class FauxBus:
-    def __init__(self):
-        self.publies = []
+class FauxTransport:
+    def __init__(self, reponses=None, delai=0.0):
+        self.appels, self.reponses, self.delai = [], reponses or {}, delai
 
-    def publish(self, topic, payload, retain=False):
-        self.publies.append((topic, payload))
+    def poster(self, zone, chemin, payload, timeout_s):
+        self.appels.append((zone, chemin, payload))
+        time.sleep(self.delai)
+        return self.reponses.get(zone)
 
 
-def test_voisins_aucune_cible_ne_publie_rien_et_n_attend_pas():
-    bus, p = FauxBus(), pairs()
-    v = Voisins(bus, "A", ["B"], timeout_s=1.5, pairs=p)
+def test_voisins_aucune_cible_n_appelle_personne_et_n_attend_pas():
+    t = FauxTransport()
+    v = Voisins("A", ["B"], pairs(), t)
     t0 = time.monotonic()
-    assert v.interroger("r1", "standard", now=0) == []  # B jamais vue
-    assert time.monotonic() - t0 < 0.2 and bus.publies == []
+    assert v.chercher("r1", "standard", [], 3.0, 4, now=0) == []  # B jamais vue
+    assert time.monotonic() - t0 < 0.2 and t.appels == []
 
 
-def test_voisins_n_interroge_que_les_vivants_et_repond_sans_attendre_le_timeout():
-    bus, p = FauxBus(), pairs()
+def test_voisins_n_interroge_que_les_vivants_et_marque_les_visites():
+    t = FauxTransport({"B": {"zone": "B", "places": [{"id": "B01", "score": .3, "chemin": ["B"]}]}})
+    p = pairs()
     p.heartbeat("B", 0)  # B vivante, C muette
-    v = Voisins(bus, "A", ["B", "C"], timeout_s=1.5, pairs=p)
-
-    def repondre():
-        time.sleep(0.05)
-        v.recevoir("t", {"req_id": "r2", "zone": "B", "places": [{"id": "B01", "score": .3}]})
-
-    threading.Thread(target=repondre).start()
-    t0 = time.monotonic()
-    res = v.interroger("r2", "standard", now=1)
+    v = Voisins("A", ["B", "C"], p, t)
+    res = v.chercher("r2", "standard", [], 3.0, 4, now=1)
     assert [c["id"] for c in res] == ["B01"]
-    assert time.monotonic() - t0 < 1.0  # 1 seule réponse attendue : pas de timeout de 1,5 s
-    assert [t for t, _ in bus.publies] == ["parking/B/voisin/demande"]
+    assert [(z, c) for z, c, _ in t.appels] == [("B", "/pair/recherche")]
+    corps = t.appels[0][2]
+    assert corps["visites"] == ["A", "B"] and corps["ttl"] == 3 and corps["budget_s"] < 3.0
+
+
+def test_voisins_pas_de_propagation_sans_budget_ni_ttl():
+    t = FauxTransport({"B": {"places": []}})
+    p = pairs(); p.heartbeat("B", 0)
+    v = Voisins("A", ["B"], p, t)
+    assert v.chercher("r", "standard", [], 3.0, 0, now=1) == []      # ttl épuisé
+    assert v.chercher("r", "standard", [], 0.5, 4, now=1) == []      # budget épuisé
+    assert t.appels == []
+
+
+def test_voisins_un_voisin_lent_n_empeche_pas_de_repondre_avec_les_autres():
+    class Mixte(FauxTransport):
+        def poster(self, zone, chemin, payload, timeout_s):
+            if zone == "C":
+                time.sleep(2)   # C ne répond pas à temps
+                return None
+            return {"places": [{"id": "B01", "score": .3, "chemin": ["B"]}]}
+
+    p = pairs(); p.heartbeat("B", 0); p.heartbeat("C", 0)
+    v = Voisins("A", ["B", "C"], p, Mixte(), marge_s=0.4)
+    t0 = time.monotonic()
+    res = v.chercher("r", "standard", [], 1.0, 4, now=1)   # budget 0,6 s pour les voisins
+    assert [c["id"] for c in res] == ["B01"] and time.monotonic() - t0 < 1.5
+
+
+def test_verrou_va_au_premier_noeud_du_chemin_avec_la_suite():
+    t = FauxTransport({"B": {"ok": True}})
+    v = Voisins("A", ["B"], pairs(), t)
+    assert v.verrouiller(["B", "C"], "r", "C02", 90, "standard") is True
+    zone, chemin, corps = t.appels[0]
+    assert (zone, chemin, corps["chemin"], corps["place_id"]) == ("B", "/pair/verrou", ["C"], "C02")
+    assert v.verrouiller(["Z"], "r", "Z01", 90, "standard") is False        # pas un voisin direct
+    assert v.verrouiller([], "r", "X", 90, "standard") is False

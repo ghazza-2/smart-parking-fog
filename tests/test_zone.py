@@ -1,4 +1,3 @@
-from common.attente import Attente
 from zone_app.candidates import lister_candidats
 from zone_app.locks import Verrous
 from zone_app.sensors import Etats
@@ -52,16 +51,6 @@ def test_place_verrouillee_non_candidate():
     e, v = zone(), Verrous()
     v.prendre("A01", 90, now=4)
     assert all(c["id"] != "A01" for c in lister_candidats("A", PLACES, e, v, "standard", W, B, now=5))
-
-
-def test_attente_timeout_et_reponses():
-    a = Attente()
-    a.ouvrir("r", 2)
-    a.recevoir("r", 1)
-    assert a.attendre("r", 0.05) == [1]  # timeout : renvoie ce qui est arrivé
-    a.ouvrir("s", 1)
-    a.recevoir("s", "x")
-    assert a.attendre("s", 1) == ["x"]
 
 
 def test_verrou_libere_quand_la_voiture_est_garee():

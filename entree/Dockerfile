@@ -1,8 +1,8 @@
 FROM python:3.13-slim
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /bin/uv
-ENV PYTHONUNBUFFERED=1 PYTHONPATH=/srv CONFIG_DIR=/config MODEL_PATH=/models/occupation.joblib
+ENV PYTHONUNBUFFERED=1 PYTHONPATH=/srv CONFIG_DIR=/config
 WORKDIR /srv
-RUN uv pip install --system --no-cache paho-mqtt pyyaml fastapi uvicorn joblib scikit-learn
+RUN uv pip install --system --no-cache pyyaml fastapi uvicorn
 COPY common ./common
 COPY entree/entree_app ./entree_app
 COPY entree/web ./web

@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from entree_app.predictor import Predicteur
+from common.predictor import Predicteur
 
 
 class FauxClassifieur:

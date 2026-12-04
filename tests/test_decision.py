@@ -1,4 +1,4 @@
-from entree_app.decision import classer
+from common.decision import classer
 
 
 class Faux:

@@ -4,6 +4,7 @@ Rien ne change au hasard : l'état de départ est fixé dans settings.yaml (simu
 place ne change que lorsqu'une demande lui est attribuée (le conducteur guidé s'y gare quelques secondes après),
 ou sur commande (départ d'un véhicule, zone saturée...). Voir sim_core.py.
 
+Il se connecte au broker MQTT LOCAL de son PC (celui de son nœud de zone), jamais à celui d'un autre PC.
 Commandes MQTT (topic parking/simulateur/commande, voir scripts/sim_cmd.py).
 Variables : ZONES (ex. "A,B"), INTERVALLE_S (0.5), KEEPALIVE_S (10).
 """
@@ -41,7 +42,7 @@ def main():
                 pub(e["pid"], **{k: v for k, v in e.items() if k not in ("pid", "etat")})
                 log.info("%s -> %s", e["pid"], e)
 
-    def on_affichage(topic, msg):  # place attribuée à l'entrée : le conducteur va s'y garer
+    def on_attribution(topic, msg):  # le nœud de zone a verrouillé une de nos places : le conducteur va s'y garer
         if msg.get("place") in ids:
             sim.attendre(msg["place"], msg.get("type", "standard"), time.time())
             log.info("place %s attribuée (%s) : conducteur en route", msg["place"], msg.get("type"))
@@ -55,7 +56,8 @@ def main():
         log.info("commande appliquée : %s", msg)
 
     bus.on(topics.SIM_COMMANDE, on_commande)
-    bus.on(topics.AFFICHAGE, on_affichage)
+    for z in zones:
+        bus.on(topics.attribution(z), on_attribution)
     bus.start()
     for pid in ids:
         pub(pid)

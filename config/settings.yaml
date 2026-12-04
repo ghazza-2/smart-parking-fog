@@ -4,23 +4,27 @@ poids:
   d_sortie: 0.10
   occ_zone: 0.20
   manoeuvre: 0.20
-  occ_prevue: 0.25      # ajouté par le nœud d'entrée (modèle prédictif)
+  occ_prevue: 0.25      # ajouté par le nœud qui décide (modèle prédictif)
 
 anti_rebond_s: 3        # une place doit rester stable ce temps avant d'être candidate
 capteur_timeout_s: 30   # capteur muet au-delà : état "inconnu" (compté occupé)
 verrou_ttl_s: 90        # durée d'un verrou de place
+# Échanges entre voisins directs : à chaque période, un nœud envoie à chaque voisin son heartbeat ET son gossip
+# (nombre de places libres) dans le même message ; le voisin répond avec les siens.
 heartbeat_s: 2
-heartbeat_timeout_s: 6  # zone muette au-delà : exclue du guidage (statut "inconnue")
-gossip_s: 3             # période de publication de l'état d'une zone (places libres)
-gossip_peremption_s: 10 # un état gossip plus vieux que ça n'est plus utilisé
+heartbeat_timeout_s: 6  # voisin muet au-delà : considéré « inconnu » et plus interrogé
+gossip_peremption_s: 10 # un nombre de places libres plus vieux que ça n'est plus utilisé
 penalite_voisin: 0.05   # petite pénalité pour une place hors de la zone souhaitée
 essais_verrou: 3        # nombre de candidats essayés si le verrou échoue
 tours_verrou: 3         # si tous échouent (conducteurs simultanés) : nombre de nouvelles recherches avant d'abandonner
 
+max_sauts: 4            # profondeur maximale de la recherche en cascade (A -> B -> C ... ) ; 1 = voisins directs seulement
+
 timeouts:
-  voisins_s: 1.5        # attente des réponses des zones voisines (côté zone)
-  reponse_zone_s: 3.0   # attente de la réponse d'une zone (côté entrée) > voisins_s
-  verrou_s: 1.5
+  recherche_s: 3.0      # temps total accordé à une recherche chez les voisins (cascade comprise)
+  marge_saut_s: 0.4     # chaque nœud relayant la recherche retire cette marge au budget transmis à son voisin
+  verrou_s: 1.5         # attente par saut pour obtenir un verrou (relayé de voisin en voisin)
+  demande_s: 15.0       # attente maximale, côté entrée, de la décision complète d'un nœud
 
 # Capteurs simulés : AUCUN changement aléatoire. Une place ne change que lorsqu'une demande lui est attribuée
 # (le conducteur guidé s'y gare), ou sur commande (départ d'un véhicule, zone saturée...).

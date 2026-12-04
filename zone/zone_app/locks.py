@@ -1,4 +1,4 @@
-"""Verrous de places avec expiration (la zone propriétaire tranche)."""
+"""Verrous de places avec expiration (le nœud propriétaire de la place tranche)."""
 import threading
 
 
@@ -19,3 +19,8 @@ class Verrous:
                 return False
             self._v[pid] = now + ttl_s
             return True
+
+    def liberer(self, pid):
+        """La voiture s'est garée (capteur « occupe ») : la réservation est terminée."""
+        with self._l:
+            self._v.pop(pid, None)

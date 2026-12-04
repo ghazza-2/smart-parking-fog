@@ -3,7 +3,7 @@
 L'état des places est déterministe :
   - au départ : seules les places listées dans `simulation.occupees_au_depart` (settings.yaml) sont occupées ;
   - une place change d'état UNIQUEMENT dans ces cas :
-      arrivee_guidee : une demande a été faite, le système a attribué la place (message d'affichage) ;
+      arrivee_guidee : une demande a été faite, un nœud de zone a verrouillé la place ;
                        le conducteur la rejoint après `delai_arrivee_guidee_s` puis se gare -> « occupe » ;
       depart_manuel  : vous demandez le départ du véhicule (clic sur la place dans le tableau de bord,
                        ou `sim_cmd.py depart A03`) -> « libre » ;

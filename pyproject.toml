@@ -1,7 +1,7 @@
 [project]
 name = "smart-parking-fog"
 version = "0.1.0"
-description = "Smart Parking distribué en Fog Computing (3 nœuds de zone + nœud d'entrée)"
+description = "Smart Parking distribué en Fog Computing (3 nœuds de zone autonomes + interface d'entrée)"
 requires-python = ">=3.13"
 dependencies = [
     "paho-mqtt>=2.1",

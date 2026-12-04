@@ -5,7 +5,7 @@ Usage  : python ml/train_lignes.py [chemin_csv] [--forcer]
 Sortie : ml/models/occupation.joblib  (dict : modèle + correspondance des zones)
 
 Le modèle n'est exporté que s'il fait mieux qu'une référence constante (taux d'occupation moyen
-de l'entraînement), sauf avec --forcer. Sans modèle, le nœud d'entrée utilise l'occupation actuelle.
+de l'entraînement), sauf avec --forcer. Sans modèle, chaque nœud de zone utilise l'occupation actuelle.
 """
 import sys
 
@@ -65,4 +65,4 @@ if meilleur or forcer:
     joblib.dump({"modele": final, "zones": codes, "variables": ["heure", "jour", "zone"]}, c["sortie"])
     print(f"Modèle exporté dans {c['sortie']}")
 else:
-    print("Aucun modèle exporté : le nœud d'entrée utilisera l'occupation actuelle (relancer avec --forcer pour exporter quand même).")
+    print("Aucun modèle exporté : les nœuds de zone utiliseront l'occupation actuelle (relancer avec --forcer pour exporter quand même).")

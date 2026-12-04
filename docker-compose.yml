@@ -1,16 +1,19 @@
+# Architecture décentralisée : UN PC = UN NŒUD FOG autonome (broker MQTT local + capteurs + nœud de zone).
+# Les nœuds voisins se parlent en HTTP direct (pair-à-pair) ; il n'y a PAS de broker partagé.
+# Le nœud d'entrée n'est qu'une interface d'affichage : il peut tomber sans gêner les nœuds.
+#
 # Profils :
-#   all  -> tout sur une seule machine (développement)
-#   pc1  -> broker + zone A + simulateur A + nœud d'entrée
-#   pc2  -> zone B + simulateur B
-#   pc3  -> zone C + simulateur C
-# Les zones n'utilisent PAS depends_on : le code se reconnecte tout seul au broker,
-# ce qui permet de démarrer les PC dans n'importe quel ordre.
+#   all  -> tout sur une seule machine (développement / démonstration)
+#   pc1  -> nœud A (broker + capteurs + zone A) + interface d'entrée
+#   pc2  -> nœud B          pc3 -> nœud C          entree -> interface d'entrée seule
+# Pas de depends_on : chaque nœud se reconnecte tout seul, les PC démarrent dans n'importe quel ordre.
+#
+# Adresses (voir .env) : un nœud ne connaît que ses voisins DIRECTS (VOISINS_URLS) ;
+# l'entrée connaît tous les nœuds (NOEUDS) pour l'affichage.
 
 x-zone: &zone
   build: {context: ., dockerfile: zone/Dockerfile}
-  environment: &zone-env
-    MQTT_HOST: ${MQTT_HOST:-mosquitto}
-  volumes: ["./config:/config:ro"]
+  volumes: ["./config:/config:ro", "./ml/models:/models:ro"]
   restart: unless-stopped
 
 x-sim: &sim
@@ -18,50 +21,72 @@ x-sim: &sim
   volumes: ["./config:/config:ro", "./data:/data:ro"]
   restart: unless-stopped
 
-services:
-  mosquitto:
-    image: eclipse-mosquitto:2
-    profiles: ["all", "pc1"]
-    ports: ["1883:1883", "9001:9001"]
-    volumes: ["./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro"]
-    restart: unless-stopped
+x-broker: &broker
+  image: eclipse-mosquitto:2
+  volumes: ["./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro"]
+  restart: unless-stopped
 
+services:
+  # ---------------- Nœud A (PC1) ----------------
+  mosquitto-a:
+    <<: *broker
+    profiles: ["all", "pc1"]
+    ports: ["1883:1883"]
   zone-a:
     <<: *zone
     profiles: ["all", "pc1"]
-    environment: {<<: *zone-env, ZONE_ID: A}
-
-  zone-b:
-    <<: *zone
-    profiles: ["all", "pc2"]
-    environment: {<<: *zone-env, ZONE_ID: B}
-
-  zone-c:
-    <<: *zone
-    profiles: ["all", "pc3"]
-    environment: {<<: *zone-env, ZONE_ID: C}
-
-  entree:
-    build: {context: ., dockerfile: entree/Dockerfile}
-    profiles: ["all", "pc1"]
-    ports: ["8000:8000"]
+    ports: ["8101:8100"]
     environment:
-      MQTT_HOST: ${MQTT_HOST:-mosquitto}
-      MODEL_PATH: /models/occupation.joblib
-    volumes: ["./config:/config:ro", "./ml/models:/models:ro"]
-    restart: unless-stopped
-
+      ZONE_ID: A
+      MQTT_HOST: mosquitto-a
+      VOISINS_URLS: "B=${URL_B:-http://zone-b:8100}"
   sim-a:
     <<: *sim
     profiles: ["all", "pc1"]
-    environment: {MQTT_HOST: "${MQTT_HOST:-mosquitto}", ZONES: "A"}
+    environment: {MQTT_HOST: mosquitto-a, ZONES: "A"}
 
+  # ---------------- Nœud B (PC2) ----------------
+  mosquitto-b:
+    <<: *broker
+    profiles: ["all", "pc2"]
+    ports: ["1884:1883"]
+  zone-b:
+    <<: *zone
+    profiles: ["all", "pc2"]
+    ports: ["8102:8100"]
+    environment:
+      ZONE_ID: B
+      MQTT_HOST: mosquitto-b
+      VOISINS_URLS: "A=${URL_A:-http://zone-a:8100},C=${URL_C:-http://zone-c:8100}"
   sim-b:
     <<: *sim
     profiles: ["all", "pc2"]
-    environment: {MQTT_HOST: "${MQTT_HOST:-mosquitto}", ZONES: "B"}
+    environment: {MQTT_HOST: mosquitto-b, ZONES: "B"}
 
+  # ---------------- Nœud C (PC3) ----------------
+  mosquitto-c:
+    <<: *broker
+    profiles: ["all", "pc3"]
+    ports: ["1885:1883"]
+  zone-c:
+    <<: *zone
+    profiles: ["all", "pc3"]
+    ports: ["8103:8100"]
+    environment:
+      ZONE_ID: C
+      MQTT_HOST: mosquitto-c
+      VOISINS_URLS: "B=${URL_B:-http://zone-b:8100}"
   sim-c:
     <<: *sim
     profiles: ["all", "pc3"]
-    environment: {MQTT_HOST: "${MQTT_HOST:-mosquitto}", ZONES: "C"}
+    environment: {MQTT_HOST: mosquitto-c, ZONES: "C"}
+
+  # ---------------- Interface d'entrée : affichage seulement ----------------
+  entree:
+    build: {context: ., dockerfile: entree/Dockerfile}
+    profiles: ["all", "pc1", "entree"]
+    ports: ["8000:8000"]
+    environment:
+      NOEUDS: "A=${URL_A:-http://zone-a:8100},B=${URL_B:-http://zone-b:8100},C=${URL_C:-http://zone-c:8100}"
+    volumes: ["./config:/config:ro"]
+    restart: unless-stopped
